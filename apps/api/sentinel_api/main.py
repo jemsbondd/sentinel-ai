@@ -5,7 +5,9 @@ import psycopg
 from fastapi import FastAPI, Response
 from pydantic import BaseModel
 from redis import Redis
+from redis.backoff import NoBackoff
 from redis.exceptions import RedisError
+from redis.retry import Retry
 
 app = FastAPI(title="Sentinel AI")
 
@@ -36,7 +38,7 @@ def redis_is_ready() -> bool:
             os.getenv("REDIS_URL", "redis://redis:6379/0"),
             socket_connect_timeout=1,
             socket_timeout=1,
-            retry_on_timeout=False,
+            retry=Retry(NoBackoff(), 0),
         ) as client:
             return bool(client.ping())
     except (RedisError, ValueError):
