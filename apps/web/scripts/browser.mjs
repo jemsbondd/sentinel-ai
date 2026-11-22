@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { chromium } from "playwright-core";
+
+const web = process.env.WEB_URL ?? "http://127.0.0.1:3000";
+const password = process.env.SMOKE_PASSWORD;
+const username = process.env.SMOKE_USERNAME ?? "smoke-user";
+let browser;
+
+before(async () => {
+  browser = await chromium.launch({
+    executablePath: process.env.BROWSER_BIN || undefined,
+  });
+});
+
+after(async () => {
+  await browser?.close();
+});
+
+for (const width of [375, 768, 1440]) {
+  test(`localized dashboard and keyboard navigation at ${width}px`, async () => {
+    const page = await browser.newPage({
+      viewport: { width, height: 900 },
+      colorScheme: width === 375 ? "dark" : "light",
+    });
+    try {
+      await page.goto(web);
+      await page.getByRole("heading", { name: "Infratuzilma holati" }).waitFor();
+      assert.equal(await page.locator("html").getAttribute("lang"), "uz");
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      const columns = await page.locator(".metrics").evaluate(
+        (element) => getComputedStyle(element).gridTemplateColumns.split(" ").length,
+      );
+      assert.equal(columns, width === 375 ? 1 : 3);
+
+      await page.keyboard.press("Tab");
+      assert.equal(await page.evaluate(() => document.activeElement.textContent), "Asosiy tarkibga o‘tish");
+      await page.keyboard.press("Enter");
+      assert.equal(await page.evaluate(() => document.activeElement.id), "main");
+      await page.getByRole("link", { name: "English" }).click();
+      await page.getByRole("heading", { name: "Infrastructure overview" }).waitFor();
+      assert.equal(await page.locator("html").getAttribute("lang"), "en");
+      await page.getByRole("link", { name: "Alerts", exact: true }).click();
+      assert.equal(new URL(page.url()).hash, "#alerts");
+    } finally {
+      await page.close();
+    }
+  });
+}
+
+test("web login, localized session and logout", { skip: !password }, async () => {
+  const page = await browser.newPage();
+  try {
+    await page.goto(web + "/en/sign-in");
+    await page.getByLabel("Username").fill(username);
+    await page.getByLabel("Password").fill("incorrect synthetic password");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("alert").filter({ hasText: "The username or password is incorrect." }).waitFor();
+
+    await page.getByLabel("Username").fill(username);
+    await page.getByLabel("Password").fill(password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("button", { name: "Sign out" }).waitFor();
+    assert.ok(await page.getByText(username, { exact: true }).isVisible());
+    const session = (await page.context().cookies()).find((cookie) => cookie.name === "sentinel_session");
+    assert.equal(session?.httpOnly, true);
+    assert.equal(session?.sameSite, "Lax");
+
+    await page.getByRole("link", { name: "O‘zbekcha" }).click();
+    await page.getByRole("button", { name: "Chiqish" }).click();
+    await page.getByRole("link", { name: "Kirish" }).waitFor();
+    assert.ok(!(await page.context().cookies()).some((cookie) => cookie.name === "sentinel_session"));
+  } finally {
+    await page.close();
+  }
+});

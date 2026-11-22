@@ -58,7 +58,15 @@ jobs:
           umask 077
           printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env
       - run: docker compose --env-file .env -f infra/docker/compose.yaml up --build --wait --wait-timeout 120
-      - run: npm --prefix apps/web run test:smoke
+      - run: npm --prefix apps/web ci
+      - name: Provision synthetic accounts and run smoke and browser tests
+        run: |
+          export SMOKE_PASSWORD="$(openssl rand -hex 24)"
+          for username in smoke-user smoke-user-other; do
+            printf '%s\n' "$SMOKE_PASSWORD" | docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts create-user "$username" --password-stdin
+          done
+          npm --prefix apps/web run test:smoke
+          BROWSER_BIN="$(command -v google-chrome)" npm --prefix apps/web run test:browser
       - if: failure()
         run: docker compose --env-file .env -f infra/docker/compose.yaml logs --no-color
       - if: always()

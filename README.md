@@ -1,6 +1,6 @@
 # Sentinel AI
 
-Sentinel AI infratuzilma monitoringi uchun mahalliy ishlaydigan platforma. Sprint 1 tarkibiga FastAPI, Next.js, PostgreSQL va Redis kiradi. Dashboard namuna ma’lumotlarini ko‘rsatadi.
+Sentinel AI infratuzilma monitoringi uchun mahalliy ishlaydigan platforma. Sprint 1 tarkibiga FastAPI, Next.js, PostgreSQL va Redis kiradi. Dashboard o‘zbek va ingliz tillarida namuna ma’lumotlarini ko‘rsatadi.
 
 ## Mahalliy ishga tushirish
 
@@ -14,7 +14,7 @@ docker compose --env-file .env -f infra/docker/compose.yaml up --build --wait
 
 | Manzil | Vazifasi |
 | --- | --- |
-| http://127.0.0.1:3000 | Demo dashboard |
+| http://127.0.0.1:3000 | O‘zbekcha demo dashboard. Inglizcha versiya uchun `/en` ni oching. |
 | http://127.0.0.1:3000/health | Web jarayoni holati |
 | http://127.0.0.1:8000/health | API jarayoni holati |
 | http://127.0.0.1:8000/health/ready | PostgreSQL va Redis tayyorligi. Bog‘liqlik ishlamasa, HTTP 503 qaytadi. |
@@ -26,14 +26,35 @@ PostgreSQL va Redis Compose tarmog‘ida ishlaydi. API va web portlari faqat loo
 docker compose --env-file .env -f infra/docker/compose.yaml down
 ```
 
-Bu buyruq PostgreSQL va Redis ma’lumotlarini Docker volume’larida saqlaydi. PostgreSQL paroli volume birinchi marta ishga tushganda o‘rnatiladi. Hozircha ilova jadvallari va migratsiyalar yo‘q.
+Bu buyruq PostgreSQL va Redis ma’lumotlarini Docker volume’larida saqlaydi. PostgreSQL paroli volume birinchi marta ishga tushganda o‘rnatiladi. API konteyneri ishga tushganda `apps/api/sentinel_api/migrations/001_accounts.sql` migratsiyasini qo‘llaydi. Migratsiya mavjud hisoblarni saqlagan holda qayta bajarilishi mumkin.
+
+## Mahalliy hisob
+
+Dashboard demo rejimida ochiq. Kirish va chiqishni sinash uchun stek ishga tushgach, mahalliy sinov hisobini yarating.
+
+```sh
+docker compose --env-file .env -f infra/docker/compose.yaml exec api python -m sentinel_api.accounts create-user demo-user
+```
+
+So‘rov chiqqanda kamida 12 belgili sinov parolini kiriting. Dashboard tepasidagi **Kirish** tugmasidan foydalaning. API mijozlari uchun `POST /auth/login` bearer token beradi, `GET /auth/me` joriy hisobni qaytaradi va `POST /auth/logout` sessiyani bekor qiladi.
+
+Parol PostgreSQL’da tasodifiy salt bilan scrypt xeshi sifatida saqlanadi. Redis sessiya tokenining SHA-256 xeshini 8 soat saqlaydi va foydalanuvchi nomi bo‘yicha kirish urinishlarini cheklaydi. Brauzer sessiya tokenini HttpOnly, SameSite=Lax cookie orqali uzatadi. HTTPS orqali xizmat ko‘rsatiladigan muhitda `.env` faylida `SESSION_COOKIE_SECURE=true` ni belgilang.
+
+Sprint 1 autentifikatsiyasi mahalliy hisoblar uchun. Tashkilot a’zoligi, RBAC, audit, MFA va parolni tiklash keyingi bosqichda.
 
 ## Tekshiruvlar
 
-Docker steki ishlayotganida Node.js 24 bilan smoke testni bajaring. Portlarni o‘zgartirgan bo‘lsangiz, `API_URL` va `WEB_URL` orqali tegishli manzillarni bering.
+Docker steki ishlayotganida Node.js 24 bilan smoke testni bajaring. Portlarni o‘zgartirgan bo‘lsangiz, `API_URL` va `WEB_URL` orqali tegishli manzillarni bering. CI ikkita vaqtinchalik sinov hisobini yaratib, kirish, joriy hisob, urinishlar limiti va sessiyani bekor qilishni ham tekshiradi.
 
 ```sh
 npm --prefix apps/web run test:smoke
+```
+
+Chromium o‘rnatilgan bo‘lsa, ekran o‘lchamlari va til almashtirishni brauzerda tekshiring. CI shu test bilan kirish va chiqishni ham sinaydi.
+
+```sh
+npm --prefix apps/web ci
+BROWSER_BIN=/usr/bin/chromium npm --prefix apps/web run test:browser
 ```
 
 Docker’dan tashqarida Python 3.12 va Node.js 24 bilan lint, unit test va build ishlaydi.

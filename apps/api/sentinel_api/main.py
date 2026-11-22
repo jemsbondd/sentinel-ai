@@ -1,15 +1,29 @@
-import os
 from typing import Literal
 
 import psycopg
-from fastapi import FastAPI, Response
+from fastapi import FastAPI, Request, Response
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-from redis import Redis
-from redis.backoff import NoBackoff
 from redis.exceptions import RedisError
-from redis.retry import Retry
+
+from .auth import router
+from .storage import connect_postgres, connect_redis
 
 app = FastAPI(title="Sentinel AI")
+app.include_router(router)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, error: RequestValidationError):
+    if request.url.path == "/auth/login":
+        return JSONResponse(
+            {"detail": "Invalid login payload"},
+            status_code=422,
+            headers={"Cache-Control": "no-store"},
+        )
+    return await request_validation_exception_handler(request, error)
 
 
 class Readiness(BaseModel):
@@ -19,14 +33,7 @@ class Readiness(BaseModel):
 
 def postgres_is_ready() -> bool:
     try:
-        with psycopg.connect(
-            host=os.getenv("POSTGRES_HOST", "postgres"),
-            dbname=os.getenv("POSTGRES_DB", "sentinel"),
-            user=os.getenv("POSTGRES_USER", "sentinel"),
-            password=os.getenv("POSTGRES_PASSWORD"),
-            connect_timeout=2,
-            options="-c statement_timeout=2000",
-        ) as connection:
+        with connect_postgres() as connection:
             return connection.execute("SELECT 1").fetchone() == (1,)
     except psycopg.Error:
         return False
@@ -34,12 +41,7 @@ def postgres_is_ready() -> bool:
 
 def redis_is_ready() -> bool:
     try:
-        with Redis.from_url(
-            os.getenv("REDIS_URL", "redis://redis:6379/0"),
-            socket_connect_timeout=1,
-            socket_timeout=1,
-            retry=Retry(NoBackoff(), 0),
-        ) as client:
+        with connect_redis() as client:
             return bool(client.ping())
     except (RedisError, ValueError):
         return False

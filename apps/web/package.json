@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "lint": "eslint .",
-    "test:smoke": "node --test scripts/smoke.mjs"
+    "test:smoke": "node --test scripts/smoke.mjs",
+    "test:browser": "node --test scripts/browser.mjs"
   },
   "dependencies": {
     "next": "16.4.6",
@@ -19,6 +20,7 @@
     "@types/react-dom": "19.2.3",
     "eslint": "9.39.4",
     "eslint-config-next": "16.4.6",
+    "playwright-core": "1.65.1",
     "typescript": "5.9.3"
   }
 }

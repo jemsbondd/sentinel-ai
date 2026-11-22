@@ -53,6 +53,9 @@ services:
 
   web:
     build: ../../apps/web
+    environment:
+      SENTINEL_API_URL: http://api:8000
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
     ports:
       - "127.0.0.1:${WEB_PORT:-3000}:3000"
     security_opt: [no-new-privileges:true]
