@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Sentinel AI local configuration and Next.js artifacts
+.env.*
+!.env.example
+node_modules/
+.next/
