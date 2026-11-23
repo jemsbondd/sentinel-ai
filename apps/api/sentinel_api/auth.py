@@ -21,14 +21,14 @@ from .credentials import (
 )
 from .storage import connect_postgres, connect_redis
 
-LOGIN_BODY_BYTES = 8192
+JSON_BODY_BYTES = 8192
 LOGIN_WINDOW_SECONDS = 60
 INSTANCE_LOGIN_LIMIT = 30
 ACCOUNT_LOGIN_LIMIT = 10
 password_workers = BoundedSemaphore(4)
 
 
-class AuthRoute(APIRoute):
+class BoundedBodyRoute(APIRoute):
     def get_route_handler(self):
         handler = super().get_route_handler()
         if self.body_field is None:
@@ -41,10 +41,10 @@ class AuthRoute(APIRoute):
                 nonlocal received
                 message = await request.receive()
                 received += len(message.get("body", b""))
-                if received > LOGIN_BODY_BYTES:
+                if received > JSON_BODY_BYTES:
                     raise HTTPException(
                         413,
-                        "Login payload too large",
+                        "Request payload too large",
                         headers={"Cache-Control": "no-store"},
                     )
                 return message
@@ -54,7 +54,7 @@ class AuthRoute(APIRoute):
         return limited_handler
 
 
-router = APIRouter(prefix="/auth", tags=["auth"], route_class=AuthRoute)
+router = APIRouter(prefix="/auth", tags=["auth"], route_class=BoundedBodyRoute)
 bearer = HTTPBearer(auto_error=False)
 Bearer = Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]
 

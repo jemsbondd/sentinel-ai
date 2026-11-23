@@ -15,11 +15,24 @@ function request(path: string, options: RequestInit = {}) {
   }).catch(() => null);
 }
 
+export async function inventoryRequest(path: string, options: RequestInit = {}) {
+  const token = (await cookies()).get(cookieName)?.value;
+  if (!token) return null;
+  const api = process.env.SENTINEL_API_URL ?? "http://127.0.0.1:8000";
+  return fetch(api + path, {
+    ...options,
+    headers: { ...options.headers, ...authorization(token) },
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(5000),
+  }).catch(() => null);
+}
+
 function authorization(token: string) {
   return { Authorization: "Bearer " + token };
 }
 
-async function requestOrigin(): Promise<URL | null> {
+export async function requestOrigin(): Promise<URL | null> {
   const requestHeaders = await headers();
   return trustedAuthOrigin(
     requestHeaders.get("origin"),

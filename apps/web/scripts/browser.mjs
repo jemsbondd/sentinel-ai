@@ -74,3 +74,27 @@ test("web login, localized session and logout", { skip: !password }, async () =>
     await page.close();
   }
 });
+
+test("authenticated inventory and interactive topology on mobile", { skip: !password }, async () => {
+  const page = await browser.newPage({ viewport: { width: 320, height: 900 }, colorScheme: "dark" });
+  try {
+    await page.goto(web + "/en/assets");
+    await page.getByLabel("Username").fill(username);
+    await page.getByLabel("Password").fill(password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("link", { name: "Asset inventory" }).click();
+    await page.getByRole("heading", { name: "Asset inventory" }).waitFor();
+    await page.getByRole("link", { name: "Core switch" }).click();
+    await page.getByRole("heading", { name: "Monitoring history" }).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+    await page.getByRole("link", { name: "Network topology" }).click();
+    await page.getByRole("button", { name: /Core switch/ }).click();
+    await page.getByRole("button", { name: "Application server", exact: true }).click();
+    await page.getByRole("heading", { name: "Application server" }).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+    await page.getByRole("link", { name: "O‘zbekcha" }).click();
+    await page.getByRole("heading", { name: "Tarmoq topologiyasi" }).waitFor();
+  } finally {
+    await page.close();
+  }
+});
