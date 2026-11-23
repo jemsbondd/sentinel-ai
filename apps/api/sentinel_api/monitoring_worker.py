@@ -6,11 +6,11 @@ from uuid import uuid4
 
 import psycopg
 
-from .collector import DEVICES, SimulatedIcmpProvider
+from .collector import SimulatedIcmpProvider
+from .collector_mock import FIXTURES, Target, check
 from .storage import connect_postgres
 
 logger = logging.getLogger(__name__)
-FIXTURES = {device.address: device for device in DEVICES}
 
 
 def record_event(connection, org_id, alert_id, kind, occurred_at, actor_id=None):
@@ -43,20 +43,44 @@ def process_due_organization() -> bool:
             return False
 
         org_id, iteration = schedule
+        policy = connection.execute(
+            "SELECT enabled, targets FROM collector_policies WHERE org_id = %s",
+            (org_id,),
+        ).fetchone()
+        collector_enabled = bool(policy and policy[0])
+        targets = (
+            {target.address: target for target in map(Target.model_validate, policy[1])}
+            if collector_enabled
+            else {}
+        )
+        eligible_addresses = list(targets) if collector_enabled else list(FIXTURES)
         assets = connection.execute(
             """SELECT id, name, host(address) FROM assets
                WHERE org_id = %s AND simulated AND address = ANY(%s::inet[])
                ORDER BY address FOR UPDATE""",
-            (org_id, list(FIXTURES)),
+            (org_id, eligible_addresses),
         ).fetchall()
         provider = SimulatedIcmpProvider()
         for asset_id, name, address in assets:
-            observation = provider.sample(FIXTURES[address], iteration // 2)
+            target = targets.get(address)
+            result = asyncio.run(check(target, iteration // 2)) if target else None
+            observation = (
+                result.availability
+                if result
+                else provider.sample(FIXTURES[address], iteration // 2)
+            )
             observed = connection.execute(
                 """INSERT INTO monitoring_samples
-                   (org_id, asset_id, reachable, latency_ms, scheduled)
-                   VALUES (%s, %s, %s, %s, true) RETURNING observed_at""",
-                (org_id, asset_id, observation.reachable, observation.latency_ms),
+                   (org_id, asset_id, reachable, latency_ms, scheduled, collector_protocol, collector_error)
+                   VALUES (%s, %s, %s, %s, true, %s, %s) RETURNING observed_at""",
+                (
+                    org_id,
+                    asset_id,
+                    observation.reachable,
+                    observation.latency_ms,
+                    target.protocol if target else None,
+                    result.error if result else None,
+                ),
             ).fetchone()[0]
             if observation.reachable:
                 resolve_alert(connection, org_id, asset_id)
@@ -112,3 +136,8 @@ async def lifespan(_app):
     finally:
         stop.set()
         await task
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+    asyncio.run(poll(asyncio.Event()))
