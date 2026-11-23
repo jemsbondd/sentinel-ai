@@ -49,9 +49,10 @@ export function CollectorPanel({ locale, collector, time, scheduled }: {
               <span>{device.error === "timeout" ? t.timeout : device.reachable === null ? t.waiting : device.reachable ? t.up : t.down}</span>
               <span>{t.last} · {time(device.observed_at)}{device.protocol && <><br />{device.protocol.toUpperCase()}</>}</span>
               {editable
-                ? <label>{device.name}<select name={`target:${device.address}`} defaultValue={selected?.protocol ?? ""}>
+                ? <div><label htmlFor={`collector-${device.address}`}>{device.name}</label>
+                  <select id={`collector-${device.address}`} name={`target:${device.address}`} defaultValue={selected?.protocol ?? ""}>
                     <option value="">{t.skip}</option><option value="icmp">ICMP</option><option value="snmpv3">SNMPv3 authPriv</option>
-                  </select></label>
+                  </select></div>
                 : <span>{selected?.protocol.toUpperCase() ?? t.skip}</span>}
             </li>;
           })}
