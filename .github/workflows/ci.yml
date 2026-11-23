@@ -90,7 +90,16 @@ jobs:
           docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-two smoke-user-other admin
           docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-one smoke-viewer viewer
           node --test apps/web/scripts/inventory-smoke.mjs
-          BROWSER_BIN="$(command -v google-chrome)" npm --prefix apps/web run test:browser
+          node --test apps/web/scripts/monitoring-smoke.mjs
+          MONITORING_SCREENSHOT_DIR="$RUNNER_TEMP/sentinel-monitoring-preview" \
+            BROWSER_BIN="$(command -v google-chrome)" npm --prefix apps/web run test:browser
+      - name: Upload private CI mobile screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-monitoring-mobile
+          path: ${{ runner.temp }}/sentinel-monitoring-preview/*.png
+          retention-days: 7
+          if-no-files-found: error
       - if: failure()
         run: docker compose --env-file .env -f infra/docker/compose.yaml logs --no-color
       - if: always()

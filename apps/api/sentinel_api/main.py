@@ -10,11 +10,14 @@ from redis.exceptions import RedisError
 
 from .auth import router
 from .inventory import router as inventory_router
+from .monitoring import router as monitoring_router
+from .monitoring_worker import lifespan
 from .storage import connect_postgres, connect_redis
 
-app = FastAPI(title="Sentinel AI")
+app = FastAPI(title="Sentinel AI", lifespan=lifespan)
 app.include_router(router)
 app.include_router(inventory_router)
+app.include_router(monitoring_router)
 
 
 @app.exception_handler(RequestValidationError)

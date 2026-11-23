@@ -95,3 +95,15 @@ Kirgach, **Qurilmalar inventari** yoki **Tarmoq topologiyasi** havolasini oching
 Discovery sukut bo‘yicha bloklangan. Sinash uchun `.env` ichida `DISCOVERY_ALLOWED_CIDRS=192.0.2.0/24` ni belgilang va Compose stekini yangilang. Faqat RFC 5737 test diapazoni ichidagi aniq CIDR’lar qabul qilinadi. **Oldindan ko‘rish** faqat mos sintetik qurilmalar sonini auditga yozadi. **Import va namuna olish** sintetik qurilmalarni inventarga va ICMP modelining kuzatuvini tarixga yozadi. Tashkilotga 60 soniyada beshta urinish beriladi. Navbatdagi kuzatuv uchun importni qaytaring. So‘nggi javobsiz kuzatuv inventar sahifasidagi ogohlantirishda ko‘rinadi.
 
 Collector faqat dastur ichidagi sintetik obyektlarni tekshiradi. SNMPv3 adapteri uchun interfeys mavjud. Haqiqiy ICMP/SNMP transporti, doimiy rejalashtirilgan kuzatuv va tashqi bildirishnomalar keyingi bosqichda.
+
+## Sprint 3. Rejalashtirilgan sintetik monitoring
+
+API ishga tushganda `003_monitoring.sql` migratsiyasi mavjud inventar va tarixni saqlab, jadval, alert va audit jadvallarini qo‘shadi. Compose ichida scheduler API bilan boshlanadi. Tashkilot uchun jadvalni admin **Monitoring** sahifasida yoqadi. Avval inventarga RFC 5737 sintetik qurilmalarini import qiling, so‘ng oraliqni 5–3600 soniya qilib belgilang. Standart oraliq 60 soniya. Tashkilot jadvali sozlanmaguncha tekshiruv ishlamaydi.
+
+Scheduler faqat dasturdagi aniq fixture’lar bilan mos keladigan, simulyatsiya deb belgilangan qurilmalarni kuzatadi. Kechikkan ishlar ommaviy qayta bajarilmaydi. Har bir tekshiruv tarixga yoziladi. Ketma-ket javobsiz namunalar bitta ochiq alertda qoladi. Admin alertni tasdiqlashi mumkin. Javob qaytganda alert avtomatik yopiladi va auditga yoziladi. Viewer jadval, holat va auditni ko‘radi. Qurilma o‘chirilganda yoki manzili o‘zgarganda ochiq alert yopiladi va audit saqlanadi.
+
+API manzillari `GET /monitoring`, `PUT /monitoring/schedule`, `GET /monitoring/alerts`, `GET /monitoring/alerts/{id}/events` va `POST /monitoring/alerts/{id}/acknowledge`. Qurilma tarixi `GET /assets/{id}/history` orqali olinadi. `scheduled` maydoni rejalashtirilgan namunani discovery namunasidan ajratadi.
+
+Cloud’da mobil ko‘rish uchun [Actions](https://github.com/jemsbondd/sentinel-ai/actions/workflows/ci.yml) dagi muvaffaqiyatli run ichidan `synthetic-monitoring-mobile` artifactini yuklab oling. ZIP ichidagi o‘zbekcha va inglizcha PNG’lar internetga ulanmasdan ochiladi. Ular 320 px ekrandagi sintetik monitoringni ko‘rsatadi. Interaktiv oqimni Compose bilan mahalliy sinovda yoki GitHub’dagi brauzer testi orqali tekshiring.
+
+Kelajakdagi opt-in collector uchun [arxitektura qarorlari](docs/COLLECTOR_DESIGN.md).

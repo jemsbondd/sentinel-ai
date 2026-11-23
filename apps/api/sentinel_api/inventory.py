@@ -12,6 +12,7 @@ from redis.exceptions import RedisError
 
 from .auth import Account, BoundedBodyRoute, account, increment_attempts, no_cache
 from .collector import DEVICES, SimulatedIcmpProvider, discover
+from .monitoring_worker import resolve_alert
 from .storage import connect_postgres, connect_redis
 
 Kind = Literal["server", "router", "switch", "firewall", "vm", "other"]
@@ -77,6 +78,7 @@ class Sample(BaseModel):
     observed_at: datetime
     reachable: bool
     latency_ms: int | None
+    scheduled: bool
 
 
 class DiscoveryInput(BaseModel):
@@ -187,6 +189,9 @@ def update_asset(asset_id: UUID, payload: AssetInput, member: Admin):
                 ),
             )
             if changed_address:
+                resolve_alert(
+                    connection, member.org_id, asset_id, "retired", member.actor_id
+                )
                 connection.execute(
                     "DELETE FROM monitoring_samples WHERE org_id = %s AND asset_id = %s",
                     (member.org_id, asset_id),
@@ -201,12 +206,17 @@ def update_asset(asset_id: UUID, payload: AssetInput, member: Admin):
 @router.delete("/assets/{asset_id}", status_code=204)
 def delete_asset(asset_id: UUID, member: Admin):
     with connect_postgres() as connection:
-        deleted = connection.execute(
+        asset = connection.execute(
+            "SELECT id FROM assets WHERE org_id = %s AND id = %s FOR UPDATE",
+            (member.org_id, asset_id),
+        ).fetchone()
+        if not asset:
+            raise missing()
+        resolve_alert(connection, member.org_id, asset_id, "retired", member.actor_id)
+        connection.execute(
             "DELETE FROM assets WHERE org_id = %s AND id = %s",
             (member.org_id, asset_id),
-        ).rowcount
-        if not deleted:
-            raise missing()
+        )
     return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
 
@@ -218,7 +228,7 @@ def history(asset_id: UUID, member: Member):
         connection.cursor(row_factory=dict_row) as cursor,
     ):
         return cursor.execute(
-            """SELECT observed_at, reachable, latency_ms FROM monitoring_samples
+            """SELECT observed_at, reachable, latency_ms, scheduled FROM monitoring_samples
                WHERE org_id = %s AND asset_id = %s ORDER BY observed_at DESC LIMIT 100""",
             (member.org_id, asset_id),
         ).fetchall()

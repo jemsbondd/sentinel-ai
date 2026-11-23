@@ -1,0 +1,114 @@
+import asyncio
+import logging
+import os
+from contextlib import asynccontextmanager
+from uuid import uuid4
+
+import psycopg
+
+from .collector import DEVICES, SimulatedIcmpProvider
+from .storage import connect_postgres
+
+logger = logging.getLogger(__name__)
+FIXTURES = {device.address: device for device in DEVICES}
+
+
+def record_event(connection, org_id, alert_id, kind, occurred_at, actor_id=None):
+    connection.execute(
+        """INSERT INTO monitoring_alert_events
+           (org_id, alert_id, kind, occurred_at, actor_id) VALUES (%s, %s, %s, %s, %s)""",
+        (org_id, alert_id, kind, occurred_at, actor_id),
+    )
+
+
+def resolve_alert(connection, org_id, asset_id, kind="recovered", actor_id=None):
+    row = connection.execute(
+        """UPDATE monitoring_alerts SET resolved_at = clock_timestamp()
+           WHERE org_id = %s AND asset_id = %s AND resolved_at IS NULL
+           RETURNING id, resolved_at""",
+        (org_id, asset_id),
+    ).fetchone()
+    if row:
+        record_event(connection, org_id, row[0], kind, row[1], actor_id)
+
+
+def process_due_organization() -> bool:
+    with connect_postgres() as connection:
+        schedule = connection.execute(
+            """SELECT org_id, iteration FROM monitoring_schedules
+               WHERE enabled AND next_run <= clock_timestamp()
+               ORDER BY next_run, org_id LIMIT 1 FOR UPDATE SKIP LOCKED"""
+        ).fetchone()
+        if not schedule:
+            return False
+
+        org_id, iteration = schedule
+        assets = connection.execute(
+            """SELECT id, name, host(address) FROM assets
+               WHERE org_id = %s AND simulated AND address = ANY(%s::inet[])
+               ORDER BY address FOR UPDATE""",
+            (org_id, list(FIXTURES)),
+        ).fetchall()
+        provider = SimulatedIcmpProvider()
+        for asset_id, name, address in assets:
+            observation = provider.sample(FIXTURES[address], iteration // 2)
+            observed = connection.execute(
+                """INSERT INTO monitoring_samples
+                   (org_id, asset_id, reachable, latency_ms, scheduled)
+                   VALUES (%s, %s, %s, %s, true) RETURNING observed_at""",
+                (org_id, asset_id, observation.reachable, observation.latency_ms),
+            ).fetchone()[0]
+            if observation.reachable:
+                resolve_alert(connection, org_id, asset_id)
+                continue
+
+            alert = connection.execute(
+                """INSERT INTO monitoring_alerts (org_id, id, asset_id, device_name, opened_at)
+                   VALUES (%s, %s, %s, %s, %s)
+                   ON CONFLICT (org_id, asset_id) WHERE resolved_at IS NULL
+                   DO NOTHING RETURNING id""",
+                (org_id, uuid4(), asset_id, name, observed),
+            ).fetchone()
+            if alert:
+                record_event(connection, org_id, alert[0], "opened", observed)
+
+        connection.execute(
+            """UPDATE monitoring_schedules
+               SET iteration = iteration + 1, last_run = clock_timestamp(),
+                   next_run = clock_timestamp() + interval_seconds * interval '1 second'
+               WHERE org_id = %s""",
+            (org_id,),
+        )
+    return True
+
+
+async def poll(stop: asyncio.Event) -> None:
+    while not stop.is_set():
+        try:
+            for _ in range(16):
+                if stop.is_set() or not await asyncio.to_thread(
+                    process_due_organization
+                ):
+                    break
+        except psycopg.Error as error:
+            logger.warning(
+                "Synthetic monitoring transaction failed: %s", type(error).__name__
+            )
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=1)
+        except TimeoutError:
+            pass
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    if os.getenv("MONITORING_WORKER_ENABLED", "false") != "true":
+        yield
+        return
+    stop = asyncio.Event()
+    task = asyncio.create_task(poll(stop))
+    try:
+        yield
+    finally:
+        stop.set()
+        await task
