@@ -1,6 +1,7 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Locale } from "./messages";
+import { trustedAuthOrigin } from "./origin";
 
 const cookieName = "sentinel_session";
 
@@ -9,12 +10,22 @@ function request(path: string, options: RequestInit = {}) {
   return fetch(api + "/auth/" + path, {
     ...options,
     cache: "no-store",
+    redirect: "error",
     signal: AbortSignal.timeout(5000),
   }).catch(() => null);
 }
 
 function authorization(token: string) {
   return { Authorization: "Bearer " + token };
+}
+
+async function requestOrigin(): Promise<URL | null> {
+  const requestHeaders = await headers();
+  return trustedAuthOrigin(
+    requestHeaders.get("origin"),
+    requestHeaders.get("host"),
+    process.env.SESSION_COOKIE_SECURE === "true",
+  );
 }
 
 export async function currentSession(): Promise<{ username?: string; unavailable?: boolean } | null> {
@@ -28,6 +39,9 @@ export async function currentSession(): Promise<{ username?: string; unavailable
 
 export async function signIn(locale: Locale, form: FormData) {
   "use server";
+  const origin = await requestOrigin();
+  if (!origin) redirect(`/${locale}/sign-in?error=unavailable`);
+
   const username = form.get("username");
   const password = form.get("password");
   if (typeof username !== "string" || typeof password !== "string"
@@ -49,7 +63,7 @@ export async function signIn(locale: Locale, form: FormData) {
   (await cookies()).set(cookieName, access_token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.SESSION_COOKIE_SECURE === "true",
+    secure: origin.protocol === "https:",
     path: "/",
     maxAge: expires_in,
   });
@@ -58,6 +72,8 @@ export async function signIn(locale: Locale, form: FormData) {
 
 export async function signOut(locale: Locale) {
   "use server";
+  if (!(await requestOrigin())) redirect(`/${locale}?error=unavailable`);
+
   const store = await cookies();
   const token = store.get(cookieName)?.value;
   if (token) {

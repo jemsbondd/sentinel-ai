@@ -17,7 +17,7 @@ after(async () => {
   await browser?.close();
 });
 
-for (const width of [375, 768, 1440]) {
+for (const width of [320, 375, 768, 1440]) {
   test(`localized dashboard and keyboard navigation at ${width}px`, async () => {
     const page = await browser.newPage({
       viewport: { width, height: 900 },
@@ -31,7 +31,7 @@ for (const width of [375, 768, 1440]) {
       const columns = await page.locator(".metrics").evaluate(
         (element) => getComputedStyle(element).gridTemplateColumns.split(" ").length,
       );
-      assert.equal(columns, width === 375 ? 1 : 3);
+      assert.equal(columns, width < 592 ? 1 : 3);
 
       await page.keyboard.press("Tab");
       assert.equal(await page.evaluate(() => document.activeElement.textContent), "Asosiy tarkibga o‘tish");

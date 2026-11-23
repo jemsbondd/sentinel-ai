@@ -33,3 +33,44 @@ class AuthTests(unittest.TestCase):
         self.assertEqual(response.status_code, 422)
         self.assertEqual(response.json(), {"detail": "Invalid login payload"})
         self.assertEqual(response.headers["Cache-Control"], "no-store")
+
+    def test_login_rejects_extra_fields(self):
+        with TestClient(app) as client:
+            response = client.post(
+                "/auth/login",
+                json={"username": "demo", "password": "synthetic", "unexpected": True},
+            )
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json(), {"detail": "Invalid login payload"})
+
+    def test_login_limits_streamed_body_before_parsing(self):
+        def body():
+            yield b" " * 4096
+            yield b" " * 4096
+            yield b" "
+
+        with TestClient(app) as client:
+            response = client.post(
+                "/auth/login",
+                content=body(),
+                headers={"Content-Type": "application/json"},
+            )
+        self.assertEqual(response.status_code, 413)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+
+    def test_global_rate_limit_precedes_account_lookup(self):
+        from unittest.mock import patch
+
+        with (
+            TestClient(app) as client,
+            patch("sentinel_api.auth.connect_redis"),
+            patch("sentinel_api.auth.increment_attempts", return_value=31) as increment,
+            patch("sentinel_api.auth.connect_postgres") as connect,
+        ):
+            response = client.post(
+                "/auth/login", json={"username": "demo", "password": "synthetic"}
+            )
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.headers["Retry-After"], "60")
+        increment.assert_called_once()
+        connect.assert_not_called()

@@ -19,10 +19,9 @@ export function LanguageSwitch({ locale, path = "" }: { locale: Locale; path?: s
           href={`/${language}${path}`}
           hrefLang={language}
           lang={language}
-          aria-label={language === "uz" ? "O‘zbekcha" : "English"}
           aria-current={locale === language ? "page" : undefined}
         >
-          {language.toUpperCase()}
+          {language === "uz" ? "O‘zbekcha" : "English"}
         </Link>
       ))}
     </nav>

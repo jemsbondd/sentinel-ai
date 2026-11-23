@@ -1,12 +1,14 @@
 import re
 import secrets
+from threading import BoundedSemaphore
 from typing import Annotated
 from uuid import UUID
 
 import psycopg
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.routing import APIRoute
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from redis.exceptions import RedisError
 
 from .credentials import (
@@ -19,12 +21,47 @@ from .credentials import (
 )
 from .storage import connect_postgres, connect_redis
 
-router = APIRouter(prefix="/auth", tags=["auth"])
+LOGIN_BODY_BYTES = 8192
+LOGIN_WINDOW_SECONDS = 60
+INSTANCE_LOGIN_LIMIT = 30
+ACCOUNT_LOGIN_LIMIT = 10
+password_workers = BoundedSemaphore(4)
+
+
+class AuthRoute(APIRoute):
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+        if self.body_field is None:
+            return handler
+
+        async def limited_handler(request: Request):
+            received = 0
+
+            async def receive():
+                nonlocal received
+                message = await request.receive()
+                received += len(message.get("body", b""))
+                if received > LOGIN_BODY_BYTES:
+                    raise HTTPException(
+                        413,
+                        "Login payload too large",
+                        headers={"Cache-Control": "no-store"},
+                    )
+                return message
+
+            return await handler(Request(request.scope, receive))
+
+        return limited_handler
+
+
+router = APIRouter(prefix="/auth", tags=["auth"], route_class=AuthRoute)
 bearer = HTTPBearer(auto_error=False)
 Bearer = Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]
 
 
 class LoginInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     username: str = Field(min_length=1, max_length=64)
     password: SecretStr = Field(min_length=1, max_length=MAX_PASSWORD)
 
@@ -41,12 +78,18 @@ class Account(BaseModel):
 
 def unauthorized() -> HTTPException:
     return HTTPException(
-        401, "Invalid credentials or session", headers={"WWW-Authenticate": "Bearer"}
+        401,
+        "Invalid credentials or session",
+        headers={"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"},
     )
 
 
 def unavailable() -> HTTPException:
-    return HTTPException(503, "Authentication temporarily unavailable")
+    return HTTPException(
+        503,
+        "Authentication temporarily unavailable",
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 def no_cache(response: Response) -> None:
@@ -61,14 +104,38 @@ def session_key(credentials: HTTPAuthorizationCredentials | None) -> str:
     return "sentinel:session:" + digest(credentials.credentials)
 
 
-def limit_attempts(username: str) -> None:
-    key = "sentinel:login:" + digest(username)
-    with connect_redis() as client, client.pipeline() as transaction:
+def increment_attempts(client, key: str) -> int:
+    with client.pipeline() as transaction:
         transaction.incr(key)
-        transaction.expire(key, 60, nx=True)
+        transaction.expire(key, LOGIN_WINDOW_SECONDS, nx=True)
         count, _ = transaction.execute()
-    if count > 10:
-        raise HTTPException(429, "Try again later", headers={"Retry-After": "60"})
+    return count
+
+
+def too_many_attempts(wait: int) -> HTTPException:
+    return HTTPException(
+        429,
+        "Try again later",
+        headers={"Retry-After": str(wait), "Cache-Control": "no-store"},
+    )
+
+
+def limit_attempts(username: str) -> None:
+    with connect_redis() as client:
+        if increment_attempts(client, "sentinel:login:global") > INSTANCE_LOGIN_LIMIT:
+            raise too_many_attempts(LOGIN_WINDOW_SECONDS)
+        key = "sentinel:login:" + digest(username)
+        if increment_attempts(client, key) > ACCOUNT_LOGIN_LIMIT:
+            raise too_many_attempts(LOGIN_WINDOW_SECONDS)
+
+
+def check_password(password: str, salt: bytes, expected: bytes) -> bool:
+    if not password_workers.acquire(blocking=False):
+        raise too_many_attempts(1)
+    try:
+        return verify_password(password, salt, expected)
+    finally:
+        password_workers.release()
 
 
 @router.post("/login", dependencies=[Depends(no_cache)])
@@ -87,7 +154,7 @@ def login(payload: LoginInput) -> Session:
 
         salt, expected = (row[1], row[2]) if row else (bytes(16), bytes(32))
         if (
-            not verify_password(payload.password.get_secret_value(), salt, expected)
+            not check_password(payload.password.get_secret_value(), salt, expected)
             or not row
         ):
             raise unauthorized()

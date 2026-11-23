@@ -7,6 +7,7 @@ Sentinel AI infratuzilma monitoringi uchun mahalliy ishlaydigan platforma. Sprin
 WSL2 Ubuntu’da Docker Desktop integratsiyasini yoqing. Docker Compose v2 va OpenSSL kerak. Buyruqlarni repozitoriy ildizidan bajaring.
 
 ```sh
+umask 077
 cp .env.example .env
 sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env
 docker compose --env-file .env -f infra/docker/compose.yaml up --build --wait
@@ -20,7 +21,7 @@ docker compose --env-file .env -f infra/docker/compose.yaml up --build --wait
 | http://127.0.0.1:8000/health/ready | PostgreSQL va Redis tayyorligi. Bog‘liqlik ishlamasa, HTTP 503 qaytadi. |
 | http://127.0.0.1:8000/docs | OpenAPI interfeysi |
 
-PostgreSQL va Redis Compose tarmog‘ida ishlaydi. API va web portlari faqat loopback manzilida ochiladi. Portlar band bo‘lsa, `.env` ichida `API_PORT` va `WEB_PORT` qiymatlarini o‘zgartiring.
+PostgreSQL va Redis faqat API bilan bo‘lishilgan ichki Compose tarmog‘ida ishlaydi. API va web portlari faqat loopback manzilida ochiladi. Portlar band bo‘lsa, `.env` ichida `API_PORT` va `WEB_PORT` qiymatlarini o‘zgartiring.
 
 ```sh
 docker compose --env-file .env -f infra/docker/compose.yaml down
@@ -38,7 +39,7 @@ docker compose --env-file .env -f infra/docker/compose.yaml exec api python -m s
 
 So‘rov chiqqanda kamida 12 belgili sinov parolini kiriting. Dashboard tepasidagi **Kirish** tugmasidan foydalaning. API mijozlari uchun `POST /auth/login` bearer token beradi, `GET /auth/me` joriy hisobni qaytaradi va `POST /auth/logout` sessiyani bekor qiladi.
 
-Parol PostgreSQL’da tasodifiy salt bilan scrypt xeshi sifatida saqlanadi. Redis sessiya tokenining SHA-256 xeshini 8 soat saqlaydi va foydalanuvchi nomi bo‘yicha kirish urinishlarini cheklaydi. Brauzer sessiya tokenini HttpOnly, SameSite=Lax cookie orqali uzatadi. HTTPS orqali xizmat ko‘rsatiladigan muhitda `.env` faylida `SESSION_COOKIE_SECURE=true` ni belgilang.
+Parol PostgreSQL’da tasodifiy salt bilan scrypt xeshi sifatida saqlanadi. Redis sessiya tokenining SHA-256 xeshini 8 soat saqlaydi va foydalanuvchi nomi va butun stek bo‘yicha kirish urinishlarini cheklaydi. API bir vaqtda ko‘pi bilan to‘rtta parol xeshini hisoblaydi. Brauzer sessiya tokenini HttpOnly, SameSite=Lax cookie orqali uzatadi. HTTPS orqali cookie avtomatik Secure bo‘ladi. HTTP orqali kirish faqat loopback manzillarida ishlaydi. HTTPS ortida reverse proxy ishlatilsa, brauzer yuborgan Host saqlanishi kerak. `SESSION_COOKIE_SECURE=true` HTTP orqali kirishni loopbackda ham o‘chiradi.
 
 Sprint 1 autentifikatsiyasi mahalliy hisoblar uchun. Tashkilot a’zoligi, RBAC, audit, MFA va parolni tiklash keyingi bosqichda.
 
@@ -62,13 +63,15 @@ Docker’dan tashqarida Python 3.12 va Node.js 24 bilan lint, unit test va build
 ```sh
 python3.12 -m venv .venv
 . .venv/bin/activate
-pip install -r apps/api/requirements-dev.txt
+python -m pip install pip==26.3
+python -m pip install -r apps/api/requirements-dev.txt
 ruff check apps/api services/ai-gateway
 ruff format --check apps/api services/ai-gateway
 (cd apps/api && python -m unittest discover -s tests -v)
 (cd services/ai-gateway && python -m unittest discover -s tests -v)
 npm --prefix apps/web ci
 npm --prefix apps/web run lint
+npm --prefix apps/web run test:unit
 npm --prefix apps/web run build
 ```
 

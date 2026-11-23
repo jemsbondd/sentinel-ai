@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "lint": "eslint .",
+    "test:unit": "node --test scripts/origin.test.mjs",
     "test:smoke": "node --test scripts/smoke.mjs",
     "test:browser": "node --test scripts/browser.mjs"
   },

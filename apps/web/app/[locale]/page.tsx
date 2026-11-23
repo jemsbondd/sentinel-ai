@@ -43,7 +43,7 @@ export default async function Home({
           <LanguageSwitch locale={locale} />
           {account ? (
             <form action={signOut.bind(null, locale)} className="account">
-              <span className="username">{account.username}</span>
+              {account.username && <span className="username">{account.username}</span>}
               <Submit label={t.signOut} pending={t.pending} />
             </form>
           ) : <Link className="button" href={`/${locale}/sign-in`}>{t.signIn}</Link>}
