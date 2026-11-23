@@ -141,7 +141,9 @@ test("collector settings and synthetic status at phone and tablet widths", { ski
     await page.getByRole("button", { name: "Sign in" }).click();
     await page.getByRole("link", { name: "Monitoring", exact: true }).click();
     const section = page.getByRole("heading", { name: "Collector · Simulation" }).locator("..");
-    await section.getByText("SNMPV3", { exact: false }).first().waitFor();
+    const vm = section.getByRole("listitem").filter({ hasText: "Build VM" });
+    await vm.locator("span").filter({ hasText: /SNMPV3/ }).waitFor();
+    assert.equal(await vm.getByLabel("Build VM", { exact: true }).inputValue(), "snmpv3");
     assert.ok(await section.getByRole("checkbox").isChecked());
     for (const width of [320, 390, 768]) {
       await page.setViewportSize({ width, height: 900 });
