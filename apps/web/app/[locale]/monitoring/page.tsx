@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { CollectorPanel, type Collector } from "../../collector-panel";
 import { InventoryShell } from "../../inventory-chrome";
 import { inventoryCopy, status } from "../../inventory";
 import { isLocale } from "../../messages";
@@ -27,9 +28,10 @@ export default async function Monitoring({ params, searchParams }: {
   if (!isLocale(locale)) notFound();
   const query = await searchParams;
   const selected = typeof query.alert === "string" && /^[0-9a-f-]{36}$/i.test(query.alert) ? query.alert : null;
-  const [overviewResponse, alertsResponse, eventResponse] = await Promise.all([
+  const [overviewResponse, alertsResponse, eventResponse, collectorResponse] = await Promise.all([
     inventoryRequest("/monitoring"), inventoryRequest("/monitoring/alerts"),
     selected ? inventoryRequest(`/monitoring/alerts/${selected}/events`) : null,
+    inventoryRequest("/collector"),
   ]);
   if (overviewResponse?.status === 401 || overviewResponse === null) {
     const session = await import("../../session").then(({ currentSession }) => currentSession());
@@ -38,6 +40,7 @@ export default async function Monitoring({ params, searchParams }: {
   const t = monitoringCopy[locale];
   const inventory = inventoryCopy[locale];
   const view: Overview | null = overviewResponse?.ok ? await overviewResponse.json() : null;
+  const collector: Collector | null = collectorResponse?.ok ? await collectorResponse.json() : null;
   const alerts: Alert[] | null = alertsResponse?.ok ? await alertsResponse.json() : null;
   const events: AlertEvent[] | null = eventResponse?.ok ? await eventResponse.json() : null;
   const format = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "medium", timeZone: "UTC" });
@@ -46,7 +49,7 @@ export default async function Monitoring({ params, searchParams }: {
   return (
     <InventoryShell locale={locale} area="monitoring">
       <div className="inventory-pages"><MonitoringRefresh label={t.refresh} pending={t.loading} /></div>
-      {(query.result === "error" || !view || !alerts || (selected && !events)) && <p className="error" role="alert">{t.error}</p>}
+      {(query.result === "error" || !view || !alerts || !collector || (selected && !events)) && <p className="error" role="alert">{t.error}</p>}
       {query.result === "saved" && <p className="panel" role="status">{t.saved}</p>}
       {query.result === "acknowledged" && <p className="panel" role="status">{t.acknowledged}</p>}
       {view && <>
@@ -73,6 +76,7 @@ export default async function Monitoring({ params, searchParams }: {
           </ul>}
         </section>
       </>}
+      {collector && <CollectorPanel locale={locale} collector={collector} time={time} scheduled={Boolean(view?.schedule?.enabled)} />}
       {alerts && <section className="panel inventory-panel">
         <h2>{t.alerts}</h2>
         {!alerts.length ? <p>{t.emptyAlerts}</p> : <ul className="device-list" role="list">
