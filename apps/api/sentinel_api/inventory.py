@@ -79,6 +79,8 @@ class Sample(BaseModel):
     reachable: bool
     latency_ms: int | None
     scheduled: bool
+    collector_protocol: Literal["icmp", "snmpv3"] | None
+    collector_error: Literal["unreachable", "timeout"] | None
 
 
 class DiscoveryInput(BaseModel):
@@ -228,7 +230,7 @@ def history(asset_id: UUID, member: Member):
         connection.cursor(row_factory=dict_row) as cursor,
     ):
         return cursor.execute(
-            """SELECT observed_at, reachable, latency_ms, scheduled FROM monitoring_samples
+            """SELECT observed_at, reachable, latency_ms, scheduled, collector_protocol, collector_error FROM monitoring_samples
                WHERE org_id = %s AND asset_id = %s ORDER BY observed_at DESC LIMIT 100""",
             (member.org_id, asset_id),
         ).fetchall()

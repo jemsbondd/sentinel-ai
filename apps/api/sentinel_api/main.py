@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from redis.exceptions import RedisError
 
 from .auth import router
+from .collector_api import router as collector_router
 from .inventory import router as inventory_router
 from .monitoring import router as monitoring_router
 from .monitoring_worker import lifespan
@@ -18,13 +19,18 @@ app = FastAPI(title="Sentinel AI", lifespan=lifespan)
 app.include_router(router)
 app.include_router(inventory_router)
 app.include_router(monitoring_router)
+app.include_router(collector_router)
 
 
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, error: RequestValidationError):
-    if request.url.path == "/auth/login":
+    if request.url.path in {"/auth/login", "/collector"}:
         return JSONResponse(
-            {"detail": "Invalid login payload"},
+            {
+                "detail": "Invalid login payload"
+                if request.url.path == "/auth/login"
+                else "Invalid collector policy"
+            },
             status_code=422,
             headers={"Cache-Control": "no-store"},
         )

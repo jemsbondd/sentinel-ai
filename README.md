@@ -107,3 +107,13 @@ API manzillari `GET /monitoring`, `PUT /monitoring/schedule`, `GET /monitoring/a
 Cloud’da mobil ko‘rish uchun [Actions](https://github.com/jemsbondd/sentinel-ai/actions/workflows/ci.yml) dagi muvaffaqiyatli run ichidan `synthetic-monitoring-mobile` artifactini yuklab oling. ZIP ichidagi o‘zbekcha va inglizcha PNG’lar internetga ulanmasdan ochiladi. Ular 320 px ekrandagi sintetik monitoringni ko‘rsatadi. Interaktiv oqimni Compose bilan mahalliy sinovda yoki GitHub’dagi brauzer testi orqali tekshiring.
 
 Kelajakdagi opt-in collector uchun [arxitektura qarorlari](docs/COLLECTOR_DESIGN.md).
+
+## Sprint 4. Mock collector
+
+Compose sintetik jadvalni alohida `collector` servisida bajaradi. Servisda host porti, tashqi tarmoqqa marshrut va Linux capability’lari yo‘q. Worker ichki Docker tarmog‘ida PostgreSQL’ga ulanadi. Joriy mahalliy Compose sozlamasida API bilan bir xil DB hisobidan foydalanadi.
+
+**Monitoring → Collector** bo‘limida admin simulyatsiyani yoqadi. Aniq import qilingan RFC 5737 qurilmalaridan ICMP yoki SNMPv3 authPriv profilini tanlang, sozlamani saqlang va kuzatuv jadvalini yoqing. Har bir tashkilot uchun 5–3600 soniyalik oraliq, oltitagacha fixture, har bir tekshiruv uchun 0,5 soniya timeout va timeoutdan keyin ko‘pi bilan bitta qayta urinish qo‘llanadi. Opt-in yoqilmagan tashkilotlar uchun Sprint 3 sintetik monitoringi ishlashda davom etadi.
+
+`GET /collector` holat va oxirgi tekshiruv natijasini ko‘rsatadi. `PUT /collector` va `GET /collector/audit` faqat admin uchun. Auditga administrator, vaqt va allowlist o‘zgarishi yoziladi. `GET /assets/{id}/history` natijasida collector protokoli va zarur bo‘lsa xavfsiz xato kodi ko‘rinadi. Monitoring sahifasida holat, so‘nggi tekshiruv va xato o‘zbekcha hamda inglizcha chiqadi.
+
+Mock SNMPv3 profili authPriv, SHA-256 va AES-128 uchun belgilangan. Mock fixture tarmoq transporti, DNS, shell yoki haqiqiy credential ishlatmaydi. Qurilma va kutubxona mosligini real laboratoriyada tekshirish alohida tasdiq talab qiladi. Kelajakdagi credential faqat serverdagi secret reference sifatida ishlatiladi. Qarang: [collector dizayni](docs/COLLECTOR_DESIGN.md).

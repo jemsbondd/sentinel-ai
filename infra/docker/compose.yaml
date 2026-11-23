@@ -28,6 +28,7 @@ services:
 
   api:
     networks: [frontend, data]
+    image: sentinel-api-local
     build: ../../apps/api
     environment:
       POSTGRES_HOST: postgres
@@ -35,7 +36,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-sentinel}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       REDIS_URL: redis://redis:6379/0
-      MONITORING_WORKER_ENABLED: "true"
+      MONITORING_WORKER_ENABLED: "false"
       DISCOVERY_ALLOWED_CIDRS: ${DISCOVERY_ALLOWED_CIDRS:-}
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
@@ -55,6 +56,23 @@ services:
       interval: 10s
       timeout: 6s
       retries: 12
+
+  collector:
+    networks: [data]
+    image: sentinel-api-local
+    pull_policy: never
+    command: [python, -m, sentinel_api.monitoring_worker]
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-sentinel}
+      POSTGRES_USER: ${POSTGRES_USER:-sentinel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
 
   web:
     networks: [frontend]

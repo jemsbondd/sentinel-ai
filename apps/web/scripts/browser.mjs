@@ -131,3 +131,25 @@ test("mobile monitoring, alert audit and localization", { skip: !password }, asy
     await page.close();
   }
 });
+
+test("collector settings and synthetic status at phone and tablet widths", { skip: !password }, async () => {
+  const page = await browser.newPage({ viewport: { width: 320, height: 900 } });
+  try {
+    await page.goto(web + "/en/sign-in");
+    await page.getByLabel("Username").fill(username);
+    await page.getByLabel("Password").fill(password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("link", { name: "Monitoring", exact: true }).click();
+    const section = page.getByRole("heading", { name: "Collector · Simulation" }).locator("..");
+    const vm = section.getByRole("listitem").filter({ hasText: "Build VM" });
+    await vm.locator("span").filter({ hasText: /SNMPV3/ }).waitFor();
+    assert.equal(await vm.getByLabel("Build VM", { exact: true }).inputValue(), "snmpv3");
+    assert.ok(await section.getByRole("checkbox").isChecked());
+    for (const width of [320, 390, 768]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    }
+    await page.getByRole("link", { name: "O‘zbekcha" }).click();
+    await page.getByRole("heading", { name: "Collector · Simulyatsiya" }).waitFor();
+  } finally { await page.close(); }
+});
