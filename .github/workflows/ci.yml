@@ -62,15 +62,20 @@ jobs:
       - run: docker compose --env-file .env -f infra/docker/compose.yaml up --build --wait --wait-timeout 120
       - name: Check storage network isolation from web
         run: |
-          docker compose --env-file .env -f infra/docker/compose.yaml exec -T web node -e '
+          for service in web api postgres redis; do
+            container="$(docker compose --env-file .env -f infra/docker/compose.yaml ps -q "$service")"
+            docker inspect --format '{{json .NetworkSettings.Networks}}' "$container"
+          done | node -e '
             const assert = require("node:assert/strict");
-            const { lookup } = require("node:dns").promises;
-            (async () => {
-              await lookup("api");
-              for (const host of ["postgres", "redis"]) {
-                await assert.rejects(lookup(host), { code: "ENOTFOUND" });
-              }
-            })().catch(error => { console.error(error); process.exitCode = 1 });
+            const { readFileSync } = require("node:fs");
+            const [web, api, postgres, redis] = readFileSync(0, "utf8").trim().split("\n")
+              .map(line => Object.keys(JSON.parse(line)));
+            const shared = (left, right) => left.some(network => right.includes(network));
+            assert.ok(shared(web, api));
+            for (const storage of [postgres, redis]) {
+              assert.ok(shared(storage, api));
+              assert.ok(!shared(storage, web));
+            }
           '
       - run: npm --prefix apps/web ci
       - name: Provision synthetic accounts and run smoke and browser tests
