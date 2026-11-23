@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Brand, LanguageSwitch } from "../chrome";
+import { inventoryCopy } from "../inventory";
 import { isLocale, messages } from "../messages";
 import { currentSession, signOut } from "../session";
 import { Submit } from "../submit";
@@ -36,6 +37,8 @@ export default async function Home({
           <a href="#overview"><span aria-hidden="true">◫</span>{t.overview}</a>
           <a href="#sites"><span aria-hidden="true">▦</span>{t.sites}</a>
           <a href="#alerts"><span aria-hidden="true">◉</span>{t.alerts}</a>
+          <Link href={`/${locale}/assets`}>{inventoryCopy[locale].title}</Link>
+          <Link href={`/${locale}/topology`}>{inventoryCopy[locale].topology}</Link>
         </nav>
       </aside>
       <main id="main" tabIndex={-1}>

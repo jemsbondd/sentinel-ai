@@ -9,10 +9,12 @@ from pydantic import BaseModel
 from redis.exceptions import RedisError
 
 from .auth import router
+from .inventory import router as inventory_router
 from .storage import connect_postgres, connect_redis
 
 app = FastAPI(title="Sentinel AI")
 app.include_router(router)
+app.include_router(inventory_router)
 
 
 @app.exception_handler(RequestValidationError)

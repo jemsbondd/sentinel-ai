@@ -78,3 +78,20 @@ npm --prefix apps/web run build
 `services/ai-gateway` tarkibida oflayn mock va kelajakdagi Ollama hamda tashqi API adapterlari uchun interfeyslar bor. Bu sprintda dashboard uchun GPU yoki model serveri talab qilinmaydi.
 
 [Loyiha rejasi](docs/MASTER_PLAN.md)
+
+## Sprint 2. Inventar, discovery va monitoring
+
+Stek ishga tushganda `002_inventory.sql` migratsiyasi mavjud Sprint 1 hisoblarini saqlaydi. Oldin yaratilgan sinov hisobini tashkilotga biriktiring.
+
+```sh
+docker compose --env-file .env -f infra/docker/compose.yaml exec api \
+  python -m sentinel_api.accounts assign-membership lab-local demo-user admin
+```
+
+Mahalliy CLI hisobga bitta tashkilot biriktiradi. `admin` inventarni tahrirlaydi va discovery ishlatadi. `viewer` inventar, topologiya va tarixni o‘qiydi. Tashkilot API tomonidan sessiyadagi a’zolikdan olinadi. Alohida tashkilot yaratish uchun boshqa slug va boshqa sinov hisobidan foydalaning.
+
+Kirgach, **Qurilmalar inventari** yoki **Tarmoq topologiyasi** havolasini oching. API manzillari `/assets`, `/assets/{id}/history`, `/topology`, `/discovery` va `/discovery/audit`. Inventar `q`, `kind`, `status`, `limit` va `offset` parametrlarini qabul qiladi.
+
+Discovery sukut bo‘yicha bloklangan. Sinash uchun `.env` ichida `DISCOVERY_ALLOWED_CIDRS=192.0.2.0/24` ni belgilang va Compose stekini yangilang. Faqat RFC 5737 test diapazoni ichidagi aniq CIDR’lar qabul qilinadi. **Oldindan ko‘rish** faqat mos sintetik qurilmalar sonini auditga yozadi. **Import va namuna olish** sintetik qurilmalarni inventarga va ICMP modelining kuzatuvini tarixga yozadi. Tashkilotga 60 soniyada beshta urinish beriladi. Navbatdagi kuzatuv uchun importni qaytaring. So‘nggi javobsiz kuzatuv inventar sahifasidagi ogohlantirishda ko‘rinadi.
+
+Collector faqat dastur ichidagi sintetik obyektlarni tekshiradi. SNMPv3 adapteri uchun interfeys mavjud. Haqiqiy ICMP/SNMP transporti, doimiy rejalashtirilgan kuzatuv va tashqi bildirishnomalar keyingi bosqichda.
