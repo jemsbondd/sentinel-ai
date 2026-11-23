@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright-core";
 
@@ -94,6 +96,37 @@ test("authenticated inventory and interactive topology on mobile", { skip: !pass
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
     await page.getByRole("link", { name: "O‘zbekcha" }).click();
     await page.getByRole("heading", { name: "Tarmoq topologiyasi" }).waitFor();
+  } finally {
+    await page.close();
+  }
+});
+
+test("mobile monitoring, alert audit and localization", { skip: !password }, async () => {
+  const page = await browser.newPage({ viewport: { width: 320, height: 900 }, colorScheme: "dark" });
+  try {
+    await page.goto(web + "/en/sign-in");
+    await page.getByLabel("Username").fill(username);
+    await page.getByLabel("Password").fill(password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("link", { name: "Monitoring", exact: true }).click();
+    await page.getByRole("heading", { name: "Monitoring", exact: true }).waitFor();
+    await page.getByText("Discovery, topology and monitoring results are simulated.").waitFor();
+    await page.getByRole("heading", { name: "Synthetic devices" }).waitFor();
+    await page.getByRole("button", { name: "Refresh" }).click();
+    const alert = page.getByRole("heading", { name: "Alerts", exact: true }).locator("..")
+      .getByRole("listitem").filter({ hasText: "Build VM" });
+    await alert.getByRole("link", { name: "Audit events" }).click();
+    await page.getByRole("heading", { name: "Audit events" }).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+    const preview = process.env.MONITORING_SCREENSHOT_DIR;
+    if (preview) {
+      await mkdir(preview, { recursive: true });
+      await page.screenshot({ path: join(preview, "monitoring-en.png"), fullPage: true });
+    }
+    await page.getByRole("link", { name: "O‘zbekcha" }).click();
+    await page.getByRole("heading", { name: "Kuzatuv jadvali" }).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+    if (preview) await page.screenshot({ path: join(preview, "monitoring-uz.png"), fullPage: true });
   } finally {
     await page.close();
   }

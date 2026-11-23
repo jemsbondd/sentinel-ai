@@ -1,0 +1,25 @@
+export const monitoringCopy = {
+  uz: {
+    title: "Monitoring", schedule: "Kuzatuv jadvali", enabled: "Jadval yoqilgan",
+    interval: "Oraliq (soniya)", save: "Jadvalni saqlash", saved: "Jadval saqlandi.",
+    error: "Ma’lumotni yuklash yoki amalni bajarish imkoni bo‘lmadi.",
+    refresh: "Yangilash", loading: "Yuklanmoqda…", last: "So‘nggi tekshiruv",
+    next: "Navbatdagi tekshiruv", paused: "Jadval o‘chirilgan", waiting: "Tekshiruv kutilmoqda",
+    devices: "Sintetik qurilmalar", emptyDevices: "Avval inventarga sintetik qurilmalarni import qiling.",
+    alerts: "Ogohlantirishlar", emptyAlerts: "Hali ogohlantirishlar yo‘q.",
+    open: "Ochiq", acknowledged: "Tasdiqlangan", resolved: "Yopilgan", ack: "Qabul qildim",
+    events: "Audit hodisalari", stale: "Jadval faolligini va API holatini tekshiring.",
+    event: { opened: "Ochildi", acknowledged: "Tasdiqlandi", recovered: "Tiklandi", retired: "Qurilma kuzatuvdan chiqarildi" },
+  },
+  en: {
+    title: "Monitoring", schedule: "Check schedule", enabled: "Schedule enabled",
+    interval: "Interval (seconds)", save: "Save schedule", saved: "Schedule saved.",
+    error: "Could not load data or complete the action.",
+    refresh: "Refresh", loading: "Loading…", last: "Last check", next: "Next check",
+    paused: "Schedule disabled", waiting: "Waiting for a check",
+    devices: "Synthetic devices", emptyDevices: "Import synthetic devices into the inventory first.",
+    alerts: "Alerts", emptyAlerts: "No alerts yet.", open: "Open", acknowledged: "Acknowledged",
+    resolved: "Closed", ack: "Acknowledge", events: "Audit events", stale: "Check the schedule and API status.",
+    event: { opened: "Opened", acknowledged: "Acknowledged", recovered: "Recovered", retired: "Device retired from monitoring" },
+  },
+};
