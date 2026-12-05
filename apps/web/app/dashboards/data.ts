@@ -1,13 +1,16 @@
+import type { LogEvent } from "../logs-copy";
 import {
-  isOk, loadAccess, loadAlerts, loadAssets, loadCollector, loadHistory, loadMonitoring, loadTopology,
+  isOk, load, loadAccess, loadAlerts, loadAssets, loadCollector, loadHistory, loadMonitoring, loadTopology,
   type Loaded, type Sample,
 } from "../api";
 import { healthBand, healthScore, latencyStats, scheduleFreshness, summarizeAlerts, summarizeAssets } from "../metrics";
 
 export async function loadDashboard({ history = false, topology = false }: { history?: boolean; topology?: boolean } = {}) {
-  const [access, assets, monitoring, alerts, collector, graph] = await Promise.all([
+  const [access, assets, monitoring, alerts, collector, graph, auth] = await Promise.all([
     loadAccess(), loadAssets(), loadMonitoring(), loadAlerts(), loadCollector(),
     topology ? loadTopology() : Promise.resolve(null),
+    // Expert view: real sign-in events from the organization's activity log.
+    topology ? load<{ events: LogEvent[] }>("/activity?category=auth&limit=8") : Promise.resolve(null),
   ]);
   const now = Date.now();
   const assetSummary = isOk(assets) ? summarizeAssets(assets.data) : null;
@@ -22,7 +25,7 @@ export async function loadDashboard({ history = false, topology = false }: { his
     pick.forEach((asset, index) => { histories[asset.id] = loaded[index]; });
   }
   return {
-    now, access, assets, monitoring, alerts, collector, graph, histories,
+    now, access, assets, monitoring, alerts, collector, graph, auth, histories,
     assetSummary, alertSummary, score, band: healthBand(score),
     freshness: isOk(monitoring) ? scheduleFreshness(monitoring.data.schedule, now) : null,
     latency: latencyStats(monitored),

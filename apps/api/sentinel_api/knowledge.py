@@ -31,6 +31,7 @@ from sentinel_ai_gateway import ChatMessage, ProviderError
 from . import ai, rag
 from .auth import BoundedBodyRoute, increment_attempts, no_cache
 from .inventory import Admin, Member
+from .activity import write_event
 from .storage import connect_postgres, connect_redis
 
 MAX_UPLOAD_BYTES = int(os.getenv("KNOWLEDGE_MAX_UPLOAD_MB", "10")) * 1024 * 1024
@@ -187,10 +188,24 @@ def embed_document(org_id: UUID, actor_id: UUID | None, document_id: UUID) -> No
 
 def finish(org_id: UUID, document_id: UUID, status: str, error: str | None) -> None:
     with connect_postgres() as connection:
-        connection.execute(
+        row = connection.execute(
             """UPDATE knowledge_documents SET status = %s, error = %s, indexed_at = clock_timestamp()
-               WHERE org_id = %s AND id = %s""",
+               WHERE org_id = %s AND id = %s RETURNING title""",
             (status, error, org_id, document_id),
+        ).fetchone()
+    if row:
+        write_event(
+            org_id,
+            "knowledge",
+            f"document.{status}",
+            f"Document {row[0]} "
+            + (
+                "indexed with embeddings"
+                if status == "indexed"
+                else f"searchable by keyword only ({error})"
+            ),
+            level="info" if status == "indexed" else "warning",
+            details={"document_id": document_id},
         )
 
 
@@ -264,6 +279,16 @@ def store_document(member, filename, title, category, media_type, data) -> dict:
             )
     except psycopg.errors.UniqueViolation as error:
         raise HTTPException(409, {"code": "duplicate"}) from error
+    write_event(
+        member.org_id,
+        "knowledge",
+        "document.uploaded",
+        f"Document {title} uploaded: {len(chunks)} chunks"
+        + (f", {flagged} flagged as possible prompt injection" if flagged else ""),
+        level="security" if flagged else "info",
+        actor=member.username,
+        details={"document_id": document_id, "bytes": len(data), "type": media_type},
+    )
     return {
         "id": str(document_id),
         "title": title,
@@ -349,6 +374,15 @@ def delete_document(document_id: UUID, member: Admin):
         if not deleted:
             raise HTTPException(404, "Document not found")
         ai.audit(connection, member.org_id, member.actor_id, "delete", document_id)
+    write_event(
+        member.org_id,
+        "knowledge",
+        "document.deleted",
+        f"Document {deleted[0]} deleted with its index",
+        level="warning",
+        actor=member.username,
+        details={"document_id": document_id},
+    )
 
 
 @router.post("/reindex", status_code=202)
@@ -382,6 +416,13 @@ def reindex(member: Admin, background: BackgroundTasks):
         )
     for (document_id,) in rows:
         background.add_task(embed_document, member.org_id, member.actor_id, document_id)
+    write_event(
+        member.org_id,
+        "knowledge",
+        "reindex.started",
+        f"Reindex started for {len(rows)} documents",
+        actor=member.username,
+    )
     return {"documents": len(rows)}
 
 
@@ -529,6 +570,16 @@ def ask(payload: SearchInput, member: Member):
             "ask",
             detail=f"retrieved={len(sources)} withheld={withheld}",
         )
+    # The question itself is never logged.
+    write_event(
+        member.org_id,
+        "ai",
+        "ask",
+        f"Question asked: {len(sources)} sources retrieved, {withheld} withheld",
+        level="security" if withheld else "info",
+        actor=member.username,
+        details={"retrieved": len(sources), "withheld": withheld},
+    )
     if outcome == "insufficient":
         return {
             **base,

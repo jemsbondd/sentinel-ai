@@ -10,6 +10,8 @@ Last updated with the Stage 1 QA audit (`qa/full-platform-audit`); defect detail
 | Identity | Experience-mode independence from RBAC | Tested | `experience.mjs` viewer test |
 | Inventory | Asset CRUD, search, filters, history | Tested | |
 | Inventory | Audit trail of manual asset changes | Tested | `/inventory/audit`, admin only |
+| Ops | Activity log per organization: live page, filters, rotation, admin delete with reset audit | Tested | `ACTIVITY_LOG.md`, `logs-smoke.mjs` |
+| UI | Cyberpunk Neon theme (default) with hover and glitch effects; reduced-motion safe | Tested | 9 themes, WCAG AA contrast test |
 | Security | Web CSP and security headers; API security headers | Tested | `security-smoke.mjs`; CSP still allows inline scripts |
 | Ops | Restart policies, collector heartbeat health check, graceful shutdown, DB-outage backoff | Tested | Fault tests in QA_AUDIT §5 |
 | Inventory | Discovery | Simulated | RFC 5737 range only |

@@ -19,3 +19,6 @@ These are true for the current code. Each item is either planned or needs an own
 - **Documents stuck in `processing`** after an API restart are recovered only when an administrator
   presses Reindex (after 10 minutes), not automatically.
 - **Ollama on the host is not supported** from Docker Desktop containers; use the Compose profile.
+- **Activity log messages are English.** Levels and areas are translated in the UI; message text is
+  not. Failed sign-ins for usernames that do not exist are not logged, because they belong to no
+  organization.

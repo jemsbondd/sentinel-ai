@@ -110,6 +110,7 @@ jobs:
           # Security regressions: authn on every route, RBAC, IDOR, injection, headers, logout.
           printf '%s\n' "$SMOKE_PASSWORD" | docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts create-user smoke-nomember --password-stdin
           WEB_URL=http://127.0.0.1:3000 node --test apps/web/scripts/security-smoke.mjs
+          node --test apps/web/scripts/logs-smoke.mjs
       - name: Upload private CI mobile screenshots
         uses: actions/upload-artifact@v4
         with:

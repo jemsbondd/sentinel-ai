@@ -14,6 +14,7 @@ const operate: NavEntry[] = [
   { id: "overview", icon: "home", path: "" },
   { id: "alerts", icon: "alert", path: "#alerts" },
   { id: "monitoring", icon: "activity", path: "/monitoring" },
+  { id: "logs", icon: "terminal", path: "/logs" },
 ];
 const infrastructure: NavEntry[] = [
   { id: "assets", icon: "server", path: "/assets" },
@@ -34,7 +35,7 @@ const plannedAi: NavEntry[] = [
 /** Only entries with a `path` are real routes. `planned` entries are rendered as inert, labelled placeholders. */
 export const navigation: Record<Mode, NavGroup[]> = {
   easy: [
-    { id: "operate", items: [operate[0], operate[1], infrastructure[0], ai[0]] },
+    { id: "operate", items: [operate[0], operate[1], infrastructure[0], operate[3], ai[0]] },
   ],
   professional: [
     { id: "operate", items: operate },
@@ -56,7 +57,6 @@ export const navigation: Record<Mode, NavGroup[]> = {
       { id: "incidents", icon: "alert", planned: true },
       { id: "hunting", icon: "search", planned: true },
       { id: "mitre", icon: "target", planned: true },
-      { id: "logs", icon: "terminal", planned: true },
       { id: "vulns", icon: "bug", planned: true },
       { id: "playbooks", icon: "book", planned: true },
     ] },

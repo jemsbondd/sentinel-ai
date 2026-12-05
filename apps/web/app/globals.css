@@ -364,3 +364,135 @@ table.data tbody tr:hover { background: var(--surface-2); }
 .model-checks dt { font-size: .72rem; color: var(--text-2); text-transform: uppercase; letter-spacing: .04em; }
 .model-checks dd { margin: .2rem 0 0; font-weight: 650; overflow-wrap: anywhere; }
 .setup-commands { padding: .6rem .8rem; border-radius: var(--radius); background: var(--surface-2); overflow-x: auto; font-size: .8rem; }
+
+/* Activity log ------------------------------------------------------------ */
+.log-panel { gap: .75rem; }
+.log-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem 1rem; }
+.log-toolbar h2 { display: flex; align-items: center; gap: .45rem; margin-right: auto; text-transform: uppercase; letter-spacing: .08em; }
+.log-toolbar label { display: grid; gap: .2rem; font-size: .75rem; color: var(--text-2); }
+.log-toolbar .log-search { flex: 1 1 14rem; max-width: 22rem; }
+.log-check { display: inline-flex !important; grid-auto-flow: column; align-items: center; gap: .4rem; font-size: .8rem; color: var(--text-2); cursor: pointer; }
+.log-live { width: .6rem; height: .6rem; border-radius: 50%; background: var(--c-muted); }
+.log-live.on { background: var(--c-healthy); box-shadow: 0 0 .5rem var(--c-healthy); animation: log-pulse 1.6s ease-in-out infinite; }
+@keyframes log-pulse { 50% { opacity: .35; } }
+.log-stats { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; margin: 0; font-size: .78rem; }
+.log-stats div { display: flex; gap: .35rem; }
+.log-stats dt { color: var(--text-2); }
+.log-stats dd { margin: 0; }
+.log-missing { padding: .6rem .8rem; border: 1px dashed var(--border-strong); border-radius: var(--radius); color: var(--text-2); }
+.log-stream { list-style: none; margin: 0; padding: 0; max-height: 70vh; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-2); font-family: var(--mono); font-size: .78rem; }
+.log-row { display: grid; grid-template-columns: 10.5rem 6.5rem 7rem minmax(0, 1fr) auto; gap: .2rem .8rem; align-items: baseline; padding: .4rem .7rem; border-bottom: 1px solid var(--border); border-left: 3px solid transparent; transition: background-color .15s, border-color .15s, transform .15s; }
+.log-row:hover { background: var(--surface-2); border-left-color: var(--accent); transform: translateX(2px); }
+.log-row time { color: var(--text-2); white-space: nowrap; }
+.log-msg { overflow-wrap: anywhere; color: var(--text); }
+.log-actor { color: var(--accent); white-space: nowrap; }
+.log-cat { color: var(--text-2); }
+.log-level { justify-self: start; padding: 0 .35rem; border: 1px solid currentColor; border-radius: 3px; font-size: .66rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.level-debug { color: var(--c-muted); }
+.level-info { color: var(--c-info); }
+.level-warning { color: var(--c-high); }
+.level-error { color: var(--c-critical); }
+.level-security { color: var(--c-medium); }
+.log-row.level-error, .log-row.level-security { border-left-color: currentColor; }
+.log-row.level-error .log-msg, .log-row.level-security .log-msg { color: var(--text); }
+.log-row.fresh { animation: log-in .9s ease-out; }
+@keyframes log-in { from { background: color-mix(in srgb, var(--accent) 22%, transparent); } }
+.log-details { grid-column: 1 / -1; }
+.log-details summary { cursor: pointer; color: var(--text-2); }
+.log-details dl { display: flex; flex-wrap: wrap; gap: .2rem 1rem; margin: .3rem 0 0; }
+.log-details dl div { display: flex; gap: .3rem; }
+.log-details dt { color: var(--text-2); }
+.log-details dd { margin: 0; }
+@media (max-width: 48rem) {
+  .log-row { grid-template-columns: auto auto minmax(0, 1fr); }
+  .log-row time { grid-column: 1 / -1; }
+  .log-msg { grid-column: 1 / -1; }
+  .log-actor { grid-column: 1 / -1; }
+}
+
+/* Shared hover polish (all themes) --------------------------------------- */
+.panel, .widget, .kpi { transition: border-color .2s, box-shadow .2s, transform .2s; }
+.nav-link { transition: background-color .15s, color .15s, padding-left .15s; }
+table.data tbody tr { transition: background-color .15s; }
+table.data tbody tr:hover { background: var(--surface-2); }
+
+/* Cyberpunk Neon effects --------------------------------------------------- */
+html[data-theme="cyberpunk"] body { background: transparent; }
+html[data-theme="cyberpunk"] {
+  min-height: 100%;
+  background:
+    radial-gradient(60rem 30rem at 85% -10%, #ff2a6d1f, transparent 60%),
+    radial-gradient(50rem 30rem at -10% 110%, #00e5ff1a, transparent 60%),
+    linear-gradient(#00e5ff08 1px, transparent 1px) 0 0 / 100% 32px,
+    linear-gradient(90deg, #00e5ff08 1px, transparent 1px) 0 0 / 32px 100%,
+    var(--bg);
+  background-attachment: fixed;
+}
+/* Scanlines: purely decorative, never intercept input. */
+html[data-theme="cyberpunk"] body::after {
+  content: ""; position: fixed; inset: 0; z-index: 100; pointer-events: none;
+  background: repeating-linear-gradient(to bottom, #ffffff05 0 1px, transparent 1px 3px);
+}
+html[data-theme="cyberpunk"] h1 { text-transform: uppercase; letter-spacing: .06em; text-shadow: 0 0 .6rem #00e5ff66; }
+html[data-theme="cyberpunk"] h2 { text-transform: uppercase; letter-spacing: .07em; color: var(--accent); }
+html[data-theme="cyberpunk"] .page-head h1:hover { animation: cp-glitch .5s steps(2) 2; }
+@keyframes cp-glitch {
+  0% { text-shadow: 2px 0 #ff2a6d, -2px 0 #00e5ff; transform: translate(0); }
+  25% { text-shadow: -3px 1px #ff2a6d, 3px -1px #00e5ff; transform: translate(-1px, 1px); }
+  50% { text-shadow: 3px -1px #f9e300, -3px 1px #00e5ff; transform: translate(1px, -1px); }
+  100% { text-shadow: 0 0 .6rem #00e5ff66; transform: translate(0); }
+}
+html[data-theme="cyberpunk"] .panel, html[data-theme="cyberpunk"] .widget, html[data-theme="cyberpunk"] .kpi {
+  background: linear-gradient(160deg, #1b1033e6, #120b22e6); border-color: var(--border);
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+}
+html[data-theme="cyberpunk"] .panel:hover, html[data-theme="cyberpunk"] .widget:hover, html[data-theme="cyberpunk"] .kpi:hover {
+  border-color: var(--accent); box-shadow: var(--glow), inset 0 0 1.5rem #00e5ff12;
+}
+html[data-theme="cyberpunk"] .kpi:hover { transform: translateY(-2px); }
+html[data-theme="cyberpunk"] .btn, html[data-theme="cyberpunk"] .button {
+  position: relative; text-transform: uppercase; letter-spacing: .08em; transition: box-shadow .2s, transform .12s, background-color .2s, color .2s;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+}
+html[data-theme="cyberpunk"] .btn:hover, html[data-theme="cyberpunk"] .button:hover { box-shadow: var(--glow); transform: translateY(-1px); filter: none; }
+html[data-theme="cyberpunk"] .button:active, html[data-theme="cyberpunk"] .btn:active { transform: translateY(0) scale(.98); box-shadow: var(--glow-2); }
+html[data-theme="cyberpunk"] .nav-link:hover { color: var(--accent); background: linear-gradient(90deg, #00e5ff26, transparent); padding-left: .9rem; text-shadow: 0 0 .5rem #00e5ff88; }
+html[data-theme="cyberpunk"] .nav-link[aria-current="page"] { color: var(--accent); box-shadow: inset 3px 0 0 var(--accent-2); background: linear-gradient(90deg, #ff2a6d26, transparent); }
+html[data-theme="cyberpunk"] .sidebar { background: linear-gradient(180deg, #0d0819f2, #07040ff2); border-right: 1px solid var(--border-strong); box-shadow: 1px 0 1.5rem #ff2a6d1a; }
+html[data-theme="cyberpunk"] .topbar { border-bottom: 1px solid var(--border-strong); box-shadow: 0 1px 1.2rem #00e5ff1a; }
+html[data-theme="cyberpunk"] a:hover { text-shadow: 0 0 .4rem currentColor; }
+html[data-theme="cyberpunk"] table.data tbody tr:hover { background: linear-gradient(90deg, #ff2a6d1f, transparent 70%); box-shadow: inset 3px 0 0 var(--accent-2); }
+html[data-theme="cyberpunk"] .chip, html[data-theme="cyberpunk"] .pill { box-shadow: 0 0 .35rem currentColor; }
+html[data-theme="cyberpunk"] input:focus, html[data-theme="cyberpunk"] select:focus { border-color: var(--accent); box-shadow: var(--glow); outline: none; }
+html[data-theme="cyberpunk"] input:focus-visible, html[data-theme="cyberpunk"] select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+html[data-theme="cyberpunk"] .log-stream { background: #05030bcc; box-shadow: inset 0 0 2rem #00e5ff0f; }
+html[data-theme="cyberpunk"] .log-row:hover { background: linear-gradient(90deg, #00e5ff1f, transparent 80%); }
+html[data-theme="cyberpunk"] .log-row.level-error .log-msg, html[data-theme="cyberpunk"] .log-row.level-security .log-msg { text-shadow: 0 0 .4rem currentColor; }
+html[data-theme="cyberpunk"] ::selection { background: #ff2a6d; color: #fff; }
+html[data-theme="cyberpunk"] ::-webkit-scrollbar { width: 10px; height: 10px; }
+html[data-theme="cyberpunk"] ::-webkit-scrollbar-thumb { background: linear-gradient(#00e5ff, #ff2a6d); border-radius: 2px; }
+html[data-theme="cyberpunk"] ::-webkit-scrollbar-track { background: var(--bg-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  .log-live.on, .log-row.fresh, html[data-theme="cyberpunk"] .page-head h1:hover { animation: none; }
+  .log-row:hover, html[data-theme="cyberpunk"] .kpi:hover, html[data-theme="cyberpunk"] .btn:hover, html[data-theme="cyberpunk"] .button:hover { transform: none; }
+}
+
+/* Narrow screens: long labels (Uzbek, uppercase neon) wrap instead of widening the page; tables
+   scroll inside their wrapper instead of stretching the panel. */
+.panel, .inventory-panel, .inventory > * { min-width: 0; }
+/* position: relative keeps visually hidden labels (absolute) inside the scroller, not on the page. */
+.table-wrap { max-width: 100%; position: relative; }
+.btn, .button { max-width: 100%; }
+@media (max-width: 30rem) {
+  .btn, .button { white-space: normal; text-align: center; }
+  html[data-theme="cyberpunk"] .btn, html[data-theme="cyberpunk"] .button { letter-spacing: .03em; }
+  .account { flex-wrap: wrap; justify-content: flex-end; min-width: 0; max-width: 100%; }
+}
+
+/* Confirmation checkboxes sit next to their text, on their own row. */
+.inventory-form .log-check { flex: 1 1 100%; display: flex !important; justify-content: flex-start; font-weight: 600; color: var(--text); }
+.log-check input { width: auto; margin: 0; accent-color: var(--accent); }
+.inventory-form > p { flex: 1 1 100%; }
+.auth-events li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.auth-events b { font-weight: 500; font-size: .75rem; color: var(--text-2); white-space: nowrap; }

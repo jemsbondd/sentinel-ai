@@ -12,9 +12,9 @@ test("preference parsing falls back to safe defaults for unknown or hostile valu
   for (const theme of themes) assert.equal(parseTheme(theme), theme);
 });
 
-test("there are exactly three modes and eight themes", () => {
+test("there are exactly three modes and nine themes", () => {
   assert.deepEqual([...modes], ["easy", "professional", "expert"]);
-  assert.equal(themes.length, 8);
+  assert.equal(themes.length, 9);
 });
 
 test("only the light theme requests a light color scheme", () => {

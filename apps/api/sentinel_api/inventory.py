@@ -14,6 +14,7 @@ from redis.exceptions import RedisError
 from .auth import Account, BoundedBodyRoute, account, increment_attempts, no_cache
 from .collector import DEVICES, SimulatedIcmpProvider, discover
 from .monitoring_worker import resolve_alert
+from .activity import write_event
 from .storage import connect_postgres, connect_redis
 
 Kind = Literal["server", "router", "switch", "firewall", "vm", "other"]
@@ -24,6 +25,7 @@ class Membership(BaseModel):
     actor_id: UUID
     org_id: UUID
     role: Literal["admin", "viewer"]
+    username: str = ""
 
 
 def membership(user: Annotated[Account, Depends(account)]) -> Membership:
@@ -40,7 +42,9 @@ def membership(user: Annotated[Account, Depends(account)]) -> Membership:
         ) from error
     if not row:
         raise HTTPException(403, "Organization membership required")
-    return Membership(actor_id=user.id, org_id=row[0], role=row[1])
+    return Membership(
+        actor_id=user.id, org_id=row[0], role=row[1], username=user.username
+    )
 
 
 Member = Annotated[Membership, Depends(membership)]
@@ -181,6 +185,14 @@ def create_asset(payload: AssetInput, member: Admin):
         raise HTTPException(
             409, "Address already exists in this organization"
         ) from error
+    write_event(
+        member.org_id,
+        "inventory",
+        "asset.created",
+        f"Asset {payload.name} ({payload.address}) added",
+        actor=member.username,
+        details={"asset_id": asset_id, "kind": payload.kind},
+    )
     return Asset(
         id=asset_id, simulated=False, reachable=None, **payload.model_dump(mode="json")
     )
@@ -224,6 +236,14 @@ def update_asset(asset_id: UUID, payload: AssetInput, member: Admin):
         raise HTTPException(
             409, "Address already exists in this organization"
         ) from error
+    write_event(
+        member.org_id,
+        "inventory",
+        "asset.updated",
+        f"Asset {payload.name} ({payload.address}) edited",
+        actor=member.username,
+        details={"asset_id": asset_id, "address_changed": changed_address},
+    )
     return get_asset(asset_id, member)
 
 
@@ -243,6 +263,15 @@ def delete_asset(asset_id: UUID, member: Admin):
             "DELETE FROM assets WHERE org_id = %s AND id = %s",
             (member.org_id, asset_id),
         )
+    write_event(
+        member.org_id,
+        "inventory",
+        "asset.deleted",
+        f"Asset {asset[1]} ({asset[2]}) deleted",
+        level="warning",
+        actor=member.username,
+        details={"asset_id": asset_id},
+    )
     return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
 
@@ -340,6 +369,15 @@ def run_discovery(payload: DiscoveryInput, member: Admin):
     except RedisError as error:
         raise HTTPException(503, "Discovery temporarily unavailable") from error
     if count > 5:
+        write_event(
+            member.org_id,
+            "discovery",
+            "discovery.limited",
+            "Discovery rate limit reached",
+            level="warning",
+            actor=member.username,
+            details={"scope": scope},
+        )
         if count == 6:
             with connect_postgres() as connection:
                 audit(connection, member, payload, scope, "limited", 0)
@@ -352,6 +390,15 @@ def run_discovery(payload: DiscoveryInput, member: Admin):
     except ValueError as error:
         with connect_postgres() as connection:
             audit(connection, member, payload, scope, "denied", 0)
+        write_event(
+            member.org_id,
+            "discovery",
+            "discovery.denied",
+            f"Discovery scope {scope} refused: outside the allowed ranges",
+            level="security",
+            actor=member.username,
+            details={"scope": scope},
+        )
         raise HTTPException(422, "Scope is not permitted for simulation") from error
 
     with connect_postgres() as connection:
@@ -380,4 +427,13 @@ def run_discovery(payload: DiscoveryInput, member: Admin):
             "preview" if payload.dry_run else "imported",
             len(devices),
         )
+    write_event(
+        member.org_id,
+        "discovery",
+        "discovery.preview" if payload.dry_run else "discovery.imported",
+        f"Simulated discovery of {scope}: {len(devices)} devices"
+        + (" previewed" if payload.dry_run else " imported"),
+        actor=member.username,
+        details={"scope": scope, "matched": len(devices)},
+    )
     return {"simulated": True, "dry_run": payload.dry_run, "matches": devices}

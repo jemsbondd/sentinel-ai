@@ -19,6 +19,7 @@ from .credentials import (
     valid_username,
     verify_password,
 )
+from .activity import write_event
 from .storage import connect_postgres, connect_redis
 
 JSON_BODY_BYTES = 8192
@@ -157,6 +158,8 @@ def login(payload: LoginInput) -> Session:
             not check_password(payload.password.get_secret_value(), salt, expected)
             or not row
         ):
+            if row:
+                log_sign_in(row[0], username, ok=False)
             raise unauthorized()
 
         token = secrets.token_urlsafe(32)
@@ -167,7 +170,30 @@ def login(payload: LoginInput) -> Session:
     except (psycopg.Error, RedisError) as error:
         raise unavailable() from error
 
+    log_sign_in(row[0], username, ok=True)
     return Session(access_token=token)
+
+
+def log_sign_in(account_id, username: str, ok: bool) -> None:
+    """Record sign-ins in the account's organization log. Never logs the password."""
+    try:
+        with connect_postgres() as connection:
+            org = connection.execute(
+                "SELECT org_id FROM memberships WHERE account_id = %s", (account_id,)
+            ).fetchone()
+    except psycopg.Error:
+        return
+    if org:
+        write_event(
+            org[0],
+            "auth",
+            "sign_in.succeeded" if ok else "sign_in.failed",
+            f"{username} signed in"
+            if ok
+            else f"Failed sign-in for {username}: wrong password",
+            level="info" if ok else "security",
+            actor=username,
+        )
 
 
 @router.get("/me", dependencies=[Depends(no_cache)])

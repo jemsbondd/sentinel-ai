@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from redis.exceptions import RedisError
 
+from .activity_api import router as activity_router
 from .ai import router as ai_router
 from .auth import router
 from .collector_api import router as collector_router
@@ -45,6 +46,7 @@ app.include_router(collector_router)
 app.include_router(ai_router)
 app.include_router(knowledge_router)
 app.include_router(knowledge_upload_router)
+app.include_router(activity_router)
 
 
 @app.exception_handler(RequestValidationError)
