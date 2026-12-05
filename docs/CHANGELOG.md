@@ -5,6 +5,7 @@
 - Document the GitHub contribution workflow, product roadmap, implementation status, security requirements, deployment and AI integration.
 - Add a local Compose update script that fast-forwards to an explicitly selected GitHub main commit and checks service readiness.
 - Extend runtime artifact ignore rules and add CI secret scanning.
+- Refresh the web lockfile to address security advisories in the development dependencies cross-spawn and minimatch.
 
 ## Existing milestones
 
