@@ -99,10 +99,11 @@ jobs:
           node --test apps/web/scripts/inventory-smoke.mjs
           node --test apps/web/scripts/monitoring-smoke.mjs
           node --test apps/web/scripts/collector-smoke.mjs
-          node --test apps/web/scripts/knowledge-smoke.mjs
           MONITORING_SCREENSHOT_DIR="$RUNNER_TEMP/sentinel-monitoring-preview" \
             UI_SCREENSHOT_DIR="$RUNNER_TEMP/sentinel-ui-v2" \
             BROWSER_BIN="$(command -v google-chrome)" npm --prefix apps/web run test:browser
+          # Runs last so its logins do not push the browser suite over the per-account login limit.
+          node --test apps/web/scripts/knowledge-smoke.mjs
       - name: Upload private CI mobile screenshots
         uses: actions/upload-artifact@v4
         with:

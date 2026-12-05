@@ -32,7 +32,8 @@ async function shot(page, name) {
 }
 
 test("admin uploads, asks with citations; viewer cannot upload", { skip: !password }, async () => {
-  const { context, page } = await signIn("smoke-user");
+  // smoke-user-other (admin of a second organization) keeps smoke-user under its login rate limit.
+  const { context, page } = await signIn("smoke-user-other");
   try {
     await page.goto(web + "/en/knowledge");
     await assert.doesNotReject(page.getByRole("heading", { name: "AI Knowledge Center" }).waitFor());

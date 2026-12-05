@@ -134,8 +134,12 @@ test("no horizontal overflow in any mode across supported resolutions", { skip }
 test("command palette: Ctrl+K, search, keyboard navigation, Esc", { skip }, async () => {
   const { context, page } = await session("smoke-user");
   try {
-    await page.keyboard.press("Control+k");
+    // The shortcut handler attaches on hydration; retry until the client shell is interactive.
     const dialog = page.getByRole("dialog", { name: "Command palette" });
+    for (let attempt = 0; attempt < 20 && !(await dialog.isVisible()); attempt += 1) {
+      await page.keyboard.press("Control+k");
+      await dialog.waitFor({ timeout: 1000 }).catch(() => {});
+    }
     await dialog.waitFor();
     await page.keyboard.type("core");
     await dialog.getByRole("option", { name: /Core switch/ }).waitFor();
