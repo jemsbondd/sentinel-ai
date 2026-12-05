@@ -119,6 +119,37 @@ For the RTX 3060 under WSL2, add `-f infra/docker/compose.gpu.yaml` to both comm
 Desktop with WSL GPU support. The Model Manager then shows the GPU offload percentage reported by
 `/api/ps`.
 
+## Live run with real models (2026-12-05)
+
+This was a manual run on the development laptop: WSL2, Docker Desktop, Ollama 0.40.21 from the Compose
+profile, **CPU only** (no GPU overlay), `qwen3:4b` Q4_K_M and `bge-m3` F16. It used one short policy
+document, so these are observations, not a benchmark.
+
+| Check | Result |
+|---|---|
+| `/ai/status` | reachable; chat `ready`; embedding `ready` (after the `:latest` fix below) |
+| Index 1 passage with bge-m3 | about 1 s; embeddings averaged about 250 ms per request |
+| English question with an answer in the document | answered in about 10 s, cited `[S1]`, similarity 0.70, confidence medium |
+| Uzbek question about an English source | answered in Uzbek in about 13 s, cited `[S1]`, similarity 0.57 |
+| Unrelated question ("capital of France") | `insufficient_evidence` in 0.15 s; no model call |
+| Planted instruction document | flagged at upload, withheld (`withheld_sources: 1`); the model never saw it |
+| Token metering | 6 chat calls, 1,908 input and 690 output tokens recorded |
+
+Two defects were found only by the live run, and both are fixed:
+
+1. Ollama lists `bge-m3` as `bge-m3:latest`, so the embedding model showed as not installed. Model names
+   are now compared in canonical form.
+2. In JSON mode, `qwen3:4b` left `[S#]` markers out of the answer, so every answer was uncited. The
+   schema now has a `citations` array whose items are an `enum` of the supplied labels.
+
+Quality observations from the same run:
+
+- The 4B model paraphrases loosely. It answered "restored once per quarter" where the source says
+  restores are *tested* once per quarter.
+- For a question about the planted document, it answered from the other, unrelated source and named it
+  after the question's subject. Citations and source excerpts make this visible, but answers still need
+  human review.
+
 ## Tests
 
 - `services/ai-gateway/tests`: adapter request shapes, `think: false`, token header, timeouts, error
