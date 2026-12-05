@@ -1,7 +1,8 @@
 services:
   postgres:
     networks: [data]
-    image: postgres:17.12-alpine
+    image: sentinel-postgres-local
+    build: ./postgres
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-sentinel}
       POSTGRES_DB: ${POSTGRES_DB:-sentinel}
@@ -27,9 +28,11 @@ services:
       retries: 12
 
   api:
-    networks: [frontend, data]
+    networks: [frontend, data, ai]
     image: sentinel-api-local
-    build: ../../apps/api
+    build:
+      context: ../..
+      dockerfile: apps/api/Dockerfile
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_DB: ${POSTGRES_DB:-sentinel}
@@ -38,6 +41,16 @@ services:
       REDIS_URL: redis://redis:6379/0
       MONITORING_WORKER_ENABLED: "false"
       DISCOVERY_ALLOWED_CIDRS: ${DISCOVERY_ALLOWED_CIDRS:-}
+      # AI is off unless configured: disabled | mock | ollama. External APIs are not supported yet.
+      AI_PROVIDER: ${AI_PROVIDER:-disabled}
+      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
+      OLLAMA_TOKEN: ${OLLAMA_TOKEN:-}
+      AI_CHAT_MODEL: ${AI_CHAT_MODEL:-qwen3:4b}
+      AI_EMBEDDING_MODEL: ${AI_EMBEDDING_MODEL:-bge-m3}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-120}
+      AI_MAX_CONCURRENT: ${AI_MAX_CONCURRENT:-2}
+      AI_CONTEXT_TOKENS: ${AI_CONTEXT_TOKENS:-8192}
+      KNOWLEDGE_MAX_UPLOAD_MB: ${KNOWLEDGE_MAX_UPLOAD_MB:-10}
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     depends_on:
@@ -74,6 +87,26 @@ services:
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
 
+  # Optional local model server: `--profile ollama`. No host port is published; only the API
+  # shares its network. The network is not internal so `ollama pull` can download models.
+  ollama:
+    profiles: [ollama]
+    networks: [ai]
+    image: ollama/ollama:0.40.21
+    environment:
+      OLLAMA_KEEP_ALIVE: 10m
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "2"
+    volumes:
+      - ollama-models:/root/.ollama
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    healthcheck:
+      test: [CMD, ollama, list]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+
   web:
     networks: [frontend]
     build: ../../apps/web
@@ -98,7 +131,9 @@ networks:
   frontend:
   data:
     internal: true
+  ai:
 
 volumes:
   postgres-data:
   redis-data:
+  ollama-models:

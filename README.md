@@ -121,3 +121,24 @@ Mock SNMPv3 profili authPriv, SHA-256 va AES-128 uchun belgilangan. Mock fixture
 
 ## Enterprise UI v2
 Three experience modes (Easy / Professional / Expert), eight themes, command palette (Ctrl+K) and honest data labelling. See `docs/UI_V2.md`, `docs/DESIGN_SYSTEM.md`, `docs/CAPABILITY_MATRIX.md`, `docs/ROADMAP.md` and `docs/ARCHITECTURE_V3.md`.
+
+## AI bilimlar markazi va AI modellar boshqaruvi
+
+AI sukut bo‘yicha o‘chirilgan (`AI_PROVIDER=disabled`). Platforma AI’siz ham to‘liq ishlaydi: hujjat yuklash, kalit so‘z qidiruvi, monitoring va inventar modelga bog‘liq emas. API ishga tushganda `005_knowledge.sql` migratsiyasi pgvector kengaytmasini va bilimlar jadvallarini qo‘shadi. PostgreSQL image’i endi `infra/docker/postgres` ichida xuddi shu Alpine asosda, tekshirilgan pgvector manbasidan yig‘iladi. Mavjud volume’lar saqlanadi.
+
+Mahalliy modellar bilan ishlatish (taxminan 3,7 GB yuklanadi):
+
+```sh
+# .env ichida AI_PROVIDER=ollama ni belgilang
+docker compose --env-file .env -f infra/docker/compose.yaml --profile ollama up -d --build --wait
+docker compose --env-file .env -f infra/docker/compose.yaml exec ollama ollama pull qwen3:4b
+docker compose --env-file .env -f infra/docker/compose.yaml exec ollama ollama pull bge-m3
+```
+
+Ollama’da autentifikatsiya yo‘q. Shuning uchun uning porti hostga ochilmaydi va unga faqat `api` servisi yopiq `ai` tarmog‘i orqali ulanadi. GPU uchun ikkala buyruqqa `-f infra/docker/compose.gpu.yaml` qo‘shing. Oflayn sinov uchun `AI_PROVIDER=mock` qo‘ying: u model chaqirmaydi va har doim bir xil javob qaytaradi.
+
+**AI bilimlar markazi** (`/uz/knowledge`) PDF va TXT fayllarni 10 MB gacha qabul qiladi. Fayl alohida, resurslari cheklangan jarayonda tahlil qilinadi va asl faylning o‘zi saqlanmaydi. Javoblar faqat topilgan parchalarga asoslanadi, `[S1]` ko‘rinishida manba va sahifa ko‘rsatiladi. Dalil yetarli bo‘lmasa, modelga so‘rov yuborilmaydi. Ko‘rsatmaga o‘xshash matn (prompt injection) modelga berilmaydi. Hujjat yuklash modelni o‘qitmaydi. Faqat `admin` yuklaydi va o‘chiradi, `viewer` qidiradi va savol beradi. Ma’lumotlar tashkilotlar orasida ajratilgan.
+
+**AI modellar boshqaruvi** (`/uz/ai-models`) provayder holatini, o‘rnatilgan modellarni, GPU ulushini, cheklovlarni va 24 soatlik token sarfini ko‘rsatadi. Admin tashkilot uchun model tanlaydi.
+
+Batafsil: [AI_KNOWLEDGE.md](docs/AI_KNOWLEDGE.md). Pentest markazi, AI xavfsizlik qalqoni, uzluksiz o‘rganish va laboratoriya dizayni: [ARCHITECTURE_V4.md](docs/ARCHITECTURE_V4.md).
