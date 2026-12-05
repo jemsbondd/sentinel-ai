@@ -75,6 +75,7 @@ class MockProvider:
             json.dumps(
                 {
                     "answer": answer,
+                    "citations": [f"S{n}" for n in labels],
                     "assumptions": ["Mock provider output; not a real analysis."],
                     "recommendations": [],
                 }

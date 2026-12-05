@@ -550,7 +550,7 @@ def ask(payload: SearchInput, member: Member):
             result = provider.chat(
                 chat_model,
                 messages,
-                schema=rag.ANSWER_SCHEMA,
+                schema=rag.answer_schema([s.label for s in sources]),
                 max_tokens=settings.max_answer_tokens,
                 context_tokens=settings.context_tokens,
             )

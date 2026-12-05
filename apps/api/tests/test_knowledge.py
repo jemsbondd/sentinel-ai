@@ -288,3 +288,13 @@ class UploadTests(unittest.TestCase):
             actor_id=uuid4(), org_id=uuid4(), role="viewer"
         )
         self.assertEqual(self.post(b"hello").status_code, 403)
+
+
+class ModelNameTests(unittest.TestCase):
+    def test_untagged_names_match_latest(self):
+        self.assertEqual(ai.canonical("bge-m3"), "bge-m3:latest")
+        self.assertEqual(ai.canonical("qwen3:4b"), "qwen3:4b")
+        self.assertEqual(
+            ai.canonical("registry.local:5000/team/model"),
+            "registry.local:5000/team/model:latest",
+        )

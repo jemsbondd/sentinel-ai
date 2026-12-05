@@ -46,6 +46,11 @@ def queue() -> InferenceQueue:
     return InferenceQueue(max_concurrent=config().max_concurrent, wait_seconds=30)
 
 
+def canonical(name: str) -> str:
+    """Ollama lists an untagged model as ``name:latest``; treat both spellings as the same model."""
+    return name if ":" in name.rsplit("/", 1)[-1] else f"{name}:latest"
+
+
 @dataclass(frozen=True)
 class Models:
     chat: str
@@ -149,12 +154,12 @@ def status(member: Member):
         }
     state = current.status()
     loaded = {item.name: item for item in state.loaded}
-    installed = {item.name for item in state.models}
+    installed = {canonical(item.name) for item in state.models}
 
     def check(name: str, needed: str) -> str:
         if not state.reachable:
             return "unreachable"
-        if name not in installed:
+        if canonical(name) not in installed:
             return "missing"
         return "ready" if needed in capabilities(name) else "incompatible"
 
@@ -201,8 +206,8 @@ def save_settings(payload: ModelSelection, member: Admin):
     state = current.status()
     if not state.reachable:
         raise HTTPException(503, "Model server unreachable")
-    installed = {item.name for item in state.models}
-    if not set(names) <= installed:
+    installed = {canonical(item.name) for item in state.models}
+    if not {canonical(name) for name in names} <= installed:
         raise HTTPException(422, "Model is not installed on the model server")
     if "completion" not in capabilities(payload.chat_model):
         raise HTTPException(422, "Chat model does not support text generation")

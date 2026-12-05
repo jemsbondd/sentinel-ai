@@ -144,3 +144,21 @@ class AnswerValidationTests(unittest.TestCase):
         one = rag.validate_answer(json.dumps({"answer": "x [S2]"}), {"S1", "S2"})
         self.assertEqual(rag.confidence(both, sources, 0.45), "high")
         self.assertEqual(rag.confidence(one, sources, 0.45), "medium")
+
+
+class StructuredCitationTests(unittest.TestCase):
+    def test_citations_field_counts_and_is_restricted_to_supplied_labels(self):
+        raw = json.dumps(
+            {"answer": "Backups are kept 35 days.", "citations": ["S1", "[S2]", "S9"]}
+        )
+        answer = rag.validate_answer(raw, {"S1", "S2"})
+        self.assertEqual(answer.cited, ["S1", "S2"])
+        self.assertIn("invalid_citation_removed", answer.warnings)
+        self.assertNotIn("answer_without_citations", answer.warnings)
+
+    def test_schema_enumerates_only_offered_labels(self):
+        schema = rag.answer_schema(["S1", "S2"])
+        self.assertEqual(
+            schema["properties"]["citations"]["items"]["enum"], ["S1", "S2"]
+        )
+        self.assertIn("citations", schema["required"])
