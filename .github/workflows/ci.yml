@@ -99,6 +99,9 @@ jobs:
           node --test apps/web/scripts/inventory-smoke.mjs
           node --test apps/web/scripts/monitoring-smoke.mjs
           node --test apps/web/scripts/collector-smoke.mjs
+          # The API allows 10 logins per account per minute. The smoke scripts above use part of that
+          # budget, so let the window expire instead of loosening the limit for tests.
+          sleep 61
           MONITORING_SCREENSHOT_DIR="$RUNNER_TEMP/sentinel-monitoring-preview" \
             UI_SCREENSHOT_DIR="$RUNNER_TEMP/sentinel-ui-v2" \
             BROWSER_BIN="$(command -v google-chrome)" npm --prefix apps/web run test:browser
