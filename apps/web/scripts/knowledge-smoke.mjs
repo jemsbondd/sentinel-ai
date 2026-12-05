@@ -78,9 +78,11 @@ test("knowledge upload, tenant isolation, RAG citations and injection screening"
   await call(`/knowledge/documents/${created.id}`, outsider, { status: 404 });
   await call(`/knowledge/documents/${created.id}`, outsider, { method: "DELETE", status: 404 });
   const leaked = await call("/knowledge/search", outsider, { method: "POST", body: { query: `Zephyr${run} inbound` }, status: 200 });
-  assert.deepEqual(leaked.results, []);
+  // The other organization may hold its own documents; it must never see or cite these ones.
+  assert.ok(!leaked.results.some((r) => r.document_id === created.id));
   const foreign = await call("/knowledge/ask", outsider, { method: "POST", body: { query: `Zephyr${run} inbound traffic` }, status: 200 });
-  assert.equal(foreign.status, "insufficient_evidence");
+  assert.ok(!foreign.sources.some((s) => s.document_id === created.id));
+  assert.ok(!JSON.stringify(foreign).includes(`Zephyr${run}`));
 
   // The viewer in the same organization can search and ask, with page-aware citations.
   const found = await call("/knowledge/search", viewer, { method: "POST", body: { query: `Quasar${run} logs retention` }, status: 200 });
