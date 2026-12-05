@@ -1,7 +1,7 @@
 # Capability matrix
 
 States: **Implemented** (code on main path) · **Tested** (automated test in CI) · **Simulated** (works on synthetic/mock data only) · **In development** · **Planned** · **Unsupported**.
-Last updated with the Enterprise UI v2 branch (`feature/enterprise-ui-v2`).
+Last updated with the AI Knowledge increment (`feat/ai-knowledge-rag`).
 
 | Area | Capability | State | Notes |
 |---|---|---|---|
@@ -21,12 +21,20 @@ Last updated with the Enterprise UI v2 branch (`feature/enterprise-ui-v2`).
 | UI | One-click Markdown report | Tested | Built from caller's org data |
 | UI | Custom dashboard builder, widget fullscreen, import/export | Planned | Phase D |
 | UI | Persist mode per account (server-side) | Planned | Currently per-browser cookie |
-| AI | Copilot panel (status, rules) | Implemented | No model connected, nothing is sent anywhere |
-| AI | Gateway mock provider | Simulated | `services/ai-gateway` |
-| AI | Ollama / external / hybrid routing, redaction, agents, typed tools | Planned | Release 3 |
+| AI | Copilot panel (status, rules) | Implemented | Static panel; not yet wired to the gateway |
+| AI | Gateway mock provider | Tested | Deterministic; used by CI |
+| AI | Ollama adapter: health, models, capabilities, chat, embeddings, timeouts, queue | Tested (unit) | Live verification is manual, see `AI_KNOWLEDGE.md`; CI never calls a model |
+| AI | Model Manager: status, per-org model selection, limits, usage and token metering | Tested | GPU share comes from Ollama `/api/ps`; no host GPU telemetry |
+| AI | Knowledge upload (PDF, TXT), sandboxed parsing, chunking, dedup, delete | Tested | No OCR; DOCX/EPUB/HTML/MD/CSV/JSON planned |
+| AI | pgvector + full-text hybrid retrieval, org isolation | Tested | Exact search; HNSW per model planned |
+| AI | RAG answers with citations, evidence gate, injection withholding, confidence | Tested (mock) | Heuristic injection screen; not complete prevention |
+| AI | External / hybrid routing, redaction, agents, typed tools | Planned | `ARCHITECTURE_V4.md` |
+| AI | Knowledge versioning, Continuous Learning Center | Planned | `ARCHITECTURE_V4.md` §3 |
+| AI | AI Security Shield | Planned | `ARCHITECTURE_V4.md` §2 |
+| Lab | Security Lab | Planned | `ARCHITECTURE_V4.md` §4 |
 | Metrics | CPU/RAM/storage, interface traffic, services, VPN, firewall | Planned | Shown as "Not collected" |
 | Security | SIEM, log ingestion, MITRE, incidents, vulnerabilities, threat intel | Planned | Release 4; shown as inert "Planned" |
-| Pentest | Scope/authorization, adapters (Nmap, ZAP, Greenbone, Nuclei, testssl.sh) | Planned | Release 4; design in ARCHITECTURE_V3 |
+| Pentest | Scope/authorization, adapters (Nmap, ZAP, Greenbone, Nuclei, testssl.sh, Lynis, Trivy, Semgrep, Gitleaks, Garak, PyRIT) | Planned | Lifecycle, adapter contract and worker isolation in ARCHITECTURE_V4 §1 |
 | DevSecOps | GitHub/GitLab, Semgrep, Trivy, Gitleaks, SBOM | Planned | Release 5 |
 | Automation | Workflow engine, policy/approval engine, L1–L4 levels | Planned | Release 2–3; model in ARCHITECTURE_V3 |
 | Commercial | Entitlements (Community/Professional/Business/Enterprise) | Planned | Release 5 |

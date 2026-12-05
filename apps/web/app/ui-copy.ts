@@ -32,8 +32,10 @@ const en = {
     problems: "Problems", devices: "My devices",
     siem: "SIEM events", incidents: "Incidents", hunting: "Threat hunting", mitre: "MITRE ATT&CK", logs: "Log explorer",
     vulns: "Vulnerabilities", playbooks: "Response playbooks", dashboards: "Custom dashboards", syslog: "Syslog", configs: "Configuration history",
+    knowledge: "AI Knowledge Center", aiModels: "AI Model Manager", pentest: "Pentest Center", aiShield: "AI Security Shield",
+    learning: "Continuous Learning", lab: "Security Lab", agents: "AI Agent Manager",
   },
-  navGroups: { operate: "Operate", infrastructure: "Infrastructure", security: "Security", planned: "Planned modules" },
+  navGroups: { operate: "Operate", infrastructure: "Infrastructure", security: "Security", ai: "AI", planned: "Planned modules" },
   copilot: {
     title: "AI Copilot", close: "Close AI Copilot", status: "The assistant is not connected yet. No question is sent anywhere and nothing is analysed.",
     providers: "Provider routing", local: "Local model (Ollama)", external: "External AI API", hybrid: "Hybrid routing",
@@ -202,8 +204,10 @@ const uz: Copy = {
     problems: "Muammolar", devices: "Qurilmalarim",
     siem: "SIEM hodisalari", incidents: "Insidentlar", hunting: "Tahdid ovi", mitre: "MITRE ATT&CK", logs: "Log tadqiqotchisi",
     vulns: "Zaifliklar", playbooks: "Javob ssenariylari", dashboards: "Maxsus panellar", syslog: "Syslog", configs: "Konfiguratsiya tarixi",
+    knowledge: "AI bilimlar markazi", aiModels: "AI modellar boshqaruvi", pentest: "Pentest markazi", aiShield: "AI xavfsizlik qalqoni",
+    learning: "Uzluksiz o‘rganish", lab: "Xavfsizlik laboratoriyasi", agents: "AI agentlar boshqaruvi",
   },
-  navGroups: { operate: "Boshqaruv", infrastructure: "Infratuzilma", security: "Xavfsizlik", planned: "Rejalashtirilgan modullar" },
+  navGroups: { operate: "Boshqaruv", infrastructure: "Infratuzilma", security: "Xavfsizlik", ai: "AI", planned: "Rejalashtirilgan modullar" },
   copilot: {
     title: "AI Copilot", close: "AI Copilotni yopish", status: "Yordamchi hali ulanmagan. Hech qanday savol yuborilmaydi va hech narsa tahlil qilinmaydi.",
     providers: "Provayder yo‘naltirish", local: "Mahalliy model (Ollama)", external: "Tashqi AI API", hybrid: "Gibrid yo‘naltirish",

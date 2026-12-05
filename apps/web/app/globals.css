@@ -209,7 +209,7 @@ kbd { padding: .05rem .35rem; border: 1px solid var(--border-strong); border-bot
 .legend li { display: flex; align-items: center; gap: .45rem; }
 .legend b { margin-left: auto; font-variant-numeric: tabular-nums; }
 .legend i { width: .65rem; height: .65rem; border-radius: 2px; }
-.legend.inline { grid-auto-flow: column; justify-content: start; gap: .9rem; margin-top: .6rem; }
+.legend.inline { display: flex; flex-wrap: wrap; justify-content: start; gap: .3rem .9rem; margin-top: .6rem; }
 .legend.inline b { margin-left: .2rem; }
 .s-up { background: var(--c-healthy); } .s-down { background: var(--c-critical); } .s-unknown { background: var(--c-muted); }
 .donut { display: flex; flex-wrap: wrap; align-items: center; gap: .9rem; }
@@ -345,3 +345,22 @@ table.data tbody tr:hover { background: var(--surface-2); }
   .content { max-width: 160rem; }
 }
 @media print { .sidebar, .topbar, .copilot, .refresh-controls { display: none; } .app { display: block; } }
+
+/* AI Knowledge Center and Model Manager */
+.knowledge-question { flex: 3 1 20rem; }
+.knowledge-question textarea { width: 100%; resize: vertical; font: inherit; }
+.knowledge-answer { margin-top: .9rem; display: grid; gap: .5rem; }
+.knowledge-answer h3 { margin: .4rem 0 0; font-size: .9rem; }
+.knowledge-meta { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0; }
+.knowledge-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.knowledge-warnings { margin: 0; padding-left: 1.1rem; color: var(--c-medium); font-size: .85rem; }
+.knowledge-sources { display: grid; gap: .6rem; margin: 0; padding-left: 1.2rem; }
+.knowledge-sources blockquote { margin: .25rem 0; padding: .4rem .6rem; border-left: 3px solid var(--border-strong); background: var(--surface-2); white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85rem; }
+.chip.confidence-high { color: var(--c-healthy); border-color: var(--c-healthy); }
+.chip.confidence-medium { color: var(--c-medium); border-color: var(--c-medium); }
+.chip.confidence-low, .chip.confidence-none { color: var(--c-high); border-color: var(--c-high); }
+.model-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .6rem; margin: 0; }
+.model-checks div { padding: .6rem .7rem; border: 1px solid var(--border); border-radius: var(--radius); }
+.model-checks dt { font-size: .72rem; color: var(--text-2); text-transform: uppercase; letter-spacing: .04em; }
+.model-checks dd { margin: .2rem 0 0; font-weight: 650; overflow-wrap: anywhere; }
+.setup-commands { padding: .6rem .8rem; border-radius: var(--radius); background: var(--surface-2); overflow-x: auto; font-size: .8rem; }

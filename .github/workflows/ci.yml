@@ -27,6 +27,8 @@ jobs:
       - run: ruff format --check apps/api services/ai-gateway
       - run: python -m unittest discover -s tests -v
         working-directory: apps/api
+        env:
+          PYTHONPATH: ${{ github.workspace }}/services/ai-gateway
       - run: python -m unittest discover -s tests -v
         working-directory: services/ai-gateway
 
@@ -61,6 +63,8 @@ jobs:
           umask 077
           printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env
           printf 'DISCOVERY_ALLOWED_CIDRS=192.0.2.0/24\n' >> .env
+          # Deterministic offline provider: CI never downloads models or calls an AI service.
+          printf 'AI_PROVIDER=mock\n' >> .env
       - run: docker compose --env-file .env -f infra/docker/compose.yaml up --build --wait --wait-timeout 120
       - name: Check storage network isolation from web
         run: |
@@ -95,6 +99,7 @@ jobs:
           node --test apps/web/scripts/inventory-smoke.mjs
           node --test apps/web/scripts/monitoring-smoke.mjs
           node --test apps/web/scripts/collector-smoke.mjs
+          node --test apps/web/scripts/knowledge-smoke.mjs
           MONITORING_SCREENSHOT_DIR="$RUNNER_TEMP/sentinel-monitoring-preview" \
             UI_SCREENSHOT_DIR="$RUNNER_TEMP/sentinel-ui-v2" \
             BROWSER_BIN="$(command -v google-chrome)" npm --prefix apps/web run test:browser
