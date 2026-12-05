@@ -63,3 +63,25 @@ Monthly 1.5m UZS CAP: VPS+backup 300k, runtime AI API 200k, coding assistant 200
 
 ## Acceptance and delivery rules
 For each sprint produce working code, automated tests, README, migration and reproducible run instructions; issue/PR with screenshots or evidence. Prefer thin vertical slices. Use feature branches and draft PRs, never push unreviewed changes to main. Do not claim tests ran unless actually executed. If unavailable environment, state limitations and add CI verification. No external deployment, purchases or production scanning without explicit approval.
+
+## Full product roadmap
+
+Easy mode guides routine monitoring. Professional mode exposes operational workflows. Expert mode exposes advanced configuration and audit details. Every mode uses the same backend authorization and tenant boundaries.
+
+| Area | Planned responsibility |
+| --- | --- |
+| Enterprise Cyber Command Center | Cross-domain overview, incidents, operational health and evidence |
+| Network Operations | Inventory, topology, monitoring and approved integrations |
+| System Operations | Service and host telemetry, maintenance and reporting |
+| Cyber Defense and SOC | Defensive telemetry, detection, incident triage and audit |
+| Authorized Pentest Center | Engagement scope, approvals, evidence intake and remediation tracking |
+| DevSecOps | Dependency, configuration and build findings with remediation tracking |
+| AI Automation Studio | Reviewed runbooks, approvals and audit for operational workflows |
+| Local AI and Ollama | Private inference via the AI Gateway with optional GPU acceleration |
+| AI Knowledge Center and RAG | Tenant-scoped document retrieval with citations and deletion controls |
+| AI Security Shield | Input and output policy, redaction, provider controls and audit |
+| Continuous Learning Center | Curated knowledge, user feedback and evaluation datasets |
+| GPU and distributed AI servers | Private inference nodes with authenticated routing and capacity management |
+| Community and Enterprise | Shared core with explicit edition boundaries for enterprise administration and support |
+
+See [roadmap](ROADMAP.md) for priorities and [progress](PROGRESS.md) for the current implementation.
