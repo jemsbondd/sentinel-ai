@@ -8,8 +8,11 @@ WSL2 Ubuntu’da Docker Desktop integratsiyasini yoqing. Docker Compose v2 va Op
 
 ```sh
 umask 077
-cp .env.example .env
-sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env
+if [ ! -e .env ] && [ ! -L .env ]; then
+  generated_password=$(openssl rand -hex 24) &&
+    sed "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$generated_password/" .env.example > .env
+  unset generated_password
+fi
 docker compose --env-file .env -f infra/docker/compose.yaml up --build --wait
 ```
 
@@ -117,3 +120,11 @@ Compose sintetik jadvalni alohida `collector` servisida bajaradi. Servisda host 
 `GET /collector` holat va oxirgi tekshiruv natijasini ko‘rsatadi. `PUT /collector` va `GET /collector/audit` faqat admin uchun. Auditga administrator, vaqt va allowlist o‘zgarishi yoziladi. `GET /assets/{id}/history` natijasida collector protokoli va zarur bo‘lsa xavfsiz xato kodi ko‘rinadi. Monitoring sahifasida holat, so‘nggi tekshiruv va xato o‘zbekcha hamda inglizcha chiqadi.
 
 Mock SNMPv3 profili authPriv, SHA-256 va AES-128 uchun belgilangan. Mock fixture tarmoq transporti, DNS, shell yoki haqiqiy credential ishlatmaydi. Qurilma va kutubxona mosligini real laboratoriyada tekshirish alohida tasdiq talab qiladi. Kelajakdagi credential faqat serverdagi secret reference sifatida ishlatiladi. Qarang: [collector dizayni](docs/COLLECTOR_DESIGN.md).
+
+## Yangilash va loyiha hujjatlari
+
+Tasdiqlangan GitHub commitiga o‘tishdan oldin mavjud PostgreSQL, Redis, konfiguratsiya va fayllar nusxasini tekshiring. Yangilash skripti hamda tiklash tartibi [deployment qo‘llanmasida](docs/DEPLOYMENT.md) berilgan.
+
+- [Roadmap](docs/ROADMAP.md) va [joriy holat](docs/PROGRESS.md)
+- [Changelog](docs/CHANGELOG.md) va [GitHub ish tartibi](AGENTS.md)
+- [Xavfsizlik](docs/SECURITY.md) va [AI integratsiyasi](docs/AI_INTEGRATION.md)
