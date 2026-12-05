@@ -357,10 +357,16 @@ def reindex(member: Admin, background: BackgroundTasks):
         raise HTTPException(409, "AI provider is disabled")
     with connect_postgres() as connection:
         model = ai.org_models(connection, member.org_id).embedding
+        # Also recover documents left in "processing" by an API restart mid-indexing.
         rows = connection.execute(
-            """SELECT DISTINCT document_id FROM knowledge_chunks
-               WHERE org_id = %s AND embedding_model IS DISTINCT FROM %s LIMIT 200""",
-            (member.org_id, model),
+            """SELECT document_id FROM knowledge_chunks
+               WHERE org_id = %s AND embedding_model IS DISTINCT FROM %s
+               UNION
+               SELECT id FROM knowledge_documents
+               WHERE org_id = %s AND status = 'processing'
+                 AND uploaded_at < clock_timestamp() - interval '10 minutes'
+               LIMIT 200""",
+            (member.org_id, model, member.org_id),
         ).fetchall()
         for (document_id,) in rows:
             connection.execute(

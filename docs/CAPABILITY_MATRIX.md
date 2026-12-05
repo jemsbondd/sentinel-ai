@@ -1,7 +1,7 @@
 # Capability matrix
 
 States: **Implemented** (code on main path) · **Tested** (automated test in CI) · **Simulated** (works on synthetic/mock data only) · **In development** · **Planned** · **Unsupported**.
-Last updated with the AI Knowledge increment (`feat/ai-knowledge-rag`).
+Last updated with the Stage 1 QA audit (`qa/full-platform-audit`); defect detail is in [QA_AUDIT.md](QA_AUDIT.md) and [BUG_TRACKER.md](BUG_TRACKER.md).
 
 | Area | Capability | State | Notes |
 |---|---|---|---|
@@ -9,6 +9,9 @@ Last updated with the AI Knowledge increment (`feat/ai-knowledge-rag`).
 | Identity | Organization membership, admin/viewer RBAC, tenant isolation | Tested | Enforced in API |
 | Identity | Experience-mode independence from RBAC | Tested | `experience.mjs` viewer test |
 | Inventory | Asset CRUD, search, filters, history | Tested | |
+| Inventory | Audit trail of manual asset changes | Tested | `/inventory/audit`, admin only |
+| Security | Web CSP and security headers; API security headers | Tested | `security-smoke.mjs`; CSP still allows inline scripts |
+| Ops | Restart policies, collector heartbeat health check, graceful shutdown, DB-outage backoff | Tested | Fault tests in QA_AUDIT §5 |
 | Inventory | Discovery | Simulated | RFC 5737 range only |
 | Topology | Simulated graph, basic interactive view | Simulated | Links come from fixtures, not LLDP/CDP |
 | Topology | LLDP/CDP verified links, VLAN, React Flow workspace | Planned | Release 2 |

@@ -23,6 +23,7 @@ export const inventoryCopy = {
     error: "Amal bajarilmadi. Qiymatlar, ruxsat yoki CIDR chegarasini tekshiring.",
     limited: "Urinishlar chegarasi. Birozdan keyin qayta urinib ko‘ring.",
     result: "Topilgan sintetik qurilmalar", audit: "Discovery tarixi", actor: "Akkaunt",
+    changes: "Inventar o‘zgarishlari tarixi", changeActions: { created: "Qo‘shildi", updated: "O‘zgartirildi", deleted: "O‘chirildi" },
     outcomes: { preview: "Oldindan ko‘rildi", imported: "Import bajarildi", denied: "Rad etildi", limited: "Limitga yetdi", unavailable: "Servis mavjud emas" },
   },
   en: {
@@ -41,6 +42,7 @@ export const inventoryCopy = {
     error: "The action failed. Check your values, permissions or allowed CIDR.",
     limited: "Rate limit reached. Try again shortly.",
     result: "Matching synthetic devices", audit: "Discovery history", actor: "Account",
+    changes: "Inventory change history", changeActions: { created: "Added", updated: "Edited", deleted: "Deleted" },
     outcomes: { preview: "Previewed", imported: "Imported", denied: "Denied", limited: "Rate limited", unavailable: "Unavailable" },
   },
 };
