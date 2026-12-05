@@ -4,6 +4,7 @@ from ipaddress import ip_network
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
+import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from psycopg.errors import UniqueViolation
 from psycopg.rows import dict_row
@@ -26,10 +27,17 @@ class Membership(BaseModel):
 
 
 def membership(user: Annotated[Account, Depends(account)]) -> Membership:
-    with connect_postgres() as connection:
-        row = connection.execute(
-            "SELECT org_id, role FROM memberships WHERE account_id = %s", (user.id,)
-        ).fetchone()
+    try:
+        with connect_postgres() as connection:
+            row = connection.execute(
+                "SELECT org_id, role FROM memberships WHERE account_id = %s", (user.id,)
+            ).fetchone()
+    except psycopg.Error as error:
+        raise HTTPException(
+            503,
+            "Service temporarily unavailable",
+            headers={"Cache-Control": "no-store"},
+        ) from error
     if not row:
         raise HTTPException(403, "Organization membership required")
     return Membership(actor_id=user.id, org_id=row[0], role=row[1])
@@ -97,6 +105,14 @@ LATEST = """LEFT JOIN LATERAL (
 ) AS latest ON true"""
 
 
+def record_asset_event(connection, member, asset_id, action, name, address) -> None:
+    connection.execute(
+        """INSERT INTO asset_events (org_id, asset_id, actor_id, action, name, address)
+           VALUES (%s, %s, %s, %s, %s, %s)""",
+        (member.org_id, asset_id, member.actor_id, action, name, str(address)),
+    )
+
+
 def missing() -> HTTPException:
     return HTTPException(404, "Asset not found")
 
@@ -158,6 +174,9 @@ def create_asset(payload: AssetInput, member: Admin):
                 "INSERT INTO assets (org_id, id, name, address, kind) VALUES (%s, %s, %s, %s, %s)",
                 (member.org_id, asset_id, payload.name, payload.address, payload.kind),
             )
+            record_asset_event(
+                connection, member, asset_id, "created", payload.name, payload.address
+            )
     except UniqueViolation as error:
         raise HTTPException(
             409, "Address already exists in this organization"
@@ -190,6 +209,9 @@ def update_asset(asset_id: UUID, payload: AssetInput, member: Admin):
                     asset_id,
                 ),
             )
+            record_asset_event(
+                connection, member, asset_id, "updated", payload.name, payload.address
+            )
             if changed_address:
                 resolve_alert(
                     connection, member.org_id, asset_id, "retired", member.actor_id
@@ -209,11 +231,13 @@ def update_asset(asset_id: UUID, payload: AssetInput, member: Admin):
 def delete_asset(asset_id: UUID, member: Admin):
     with connect_postgres() as connection:
         asset = connection.execute(
-            "SELECT id FROM assets WHERE org_id = %s AND id = %s FOR UPDATE",
+            """SELECT id, name, host(address) FROM assets
+               WHERE org_id = %s AND id = %s FOR UPDATE""",
             (member.org_id, asset_id),
         ).fetchone()
         if not asset:
             raise missing()
+        record_asset_event(connection, member, asset_id, "deleted", asset[1], asset[2])
         resolve_alert(connection, member.org_id, asset_id, "retired", member.actor_id)
         connection.execute(
             "DELETE FROM assets WHERE org_id = %s AND id = %s",
@@ -273,6 +297,21 @@ def audit(connection, member, payload, scope, outcome, matched):
             matched,
         ),
     )
+
+
+@router.get("/inventory/audit")
+def inventory_audit(member: Admin):
+    with (
+        connect_postgres() as connection,
+        connection.cursor(row_factory=dict_row) as cursor,
+    ):
+        return cursor.execute(
+            """SELECT e.id, e.asset_id, a.username AS actor, e.action, e.name,
+                      host(e.address) AS address, e.occurred_at
+               FROM asset_events e LEFT JOIN local_accounts a ON a.id = e.actor_id
+               WHERE e.org_id = %s ORDER BY e.id DESC LIMIT 100""",
+            (member.org_id,),
+        ).fetchall()
 
 
 @router.get("/discovery/audit")

@@ -19,6 +19,25 @@ from .monitoring_worker import lifespan
 from .storage import connect_postgres, connect_redis
 
 app = FastAPI(title="Sentinel AI", lifespan=lifespan)
+
+# Swagger UI and ReDoc load their assets from a CDN, so they get a relaxed policy; every other
+# response is JSON and may not be framed, sniffed or used to load anything.
+DOC_PATHS = ("/docs", "/redoc")
+API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+    if not request.url.path.startswith(DOC_PATHS):
+        response.headers["Content-Security-Policy"] = API_CSP
+    return response
+
+
 app.include_router(router)
 app.include_router(inventory_router)
 app.include_router(monitoring_router)

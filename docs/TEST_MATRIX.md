@@ -1,0 +1,24 @@
+# Test matrix
+
+Results of the Stage 1 run on 2026-12-06 (isolated `sentinel-qa` stack, `AI_PROVIDER=mock`).
+
+| Suite | Command | Scope | Result |
+|---|---|---|---|
+| API unit | `PYTHONPATH=../../services/ai-gateway python -m unittest discover -s tests` (in `apps/api`) | Auth, inventory, monitoring, worker resilience and shutdown, headers, RAG, knowledge | 54 passed |
+| Gateway unit | `python -m unittest discover` (in `services/ai-gateway`) | Ollama and mock adapters, config, queue | 13 passed |
+| Python lint | `ruff check apps/api services/ai-gateway` | — | Pass |
+| Python dependencies | `pip-audit -r apps/api/requirements.txt` | — | No known vulnerabilities |
+| Web lint / types | `npm run lint`, `tsc --noEmit` | — | Pass |
+| Web unit | `npm run test:unit` | Origin check, i18n parity, preferences, metrics | 19 passed |
+| Web build | `npm run build` | — | Pass |
+| Inventory smoke | `node --test scripts/inventory-smoke.mjs` | CRUD, discovery, topology, RBAC | Pass |
+| Monitoring smoke | `scripts/monitoring-smoke.mjs` | Scheduler, alerts, acknowledge | Pass |
+| Collector smoke | `scripts/collector-smoke.mjs` | Mock ICMP/SNMPv3 policy | Pass |
+| Browser | `npm run test:browser` (Chromium) | Sign-in, dashboards, modes, themes, overflow, knowledge UI | 18 passed |
+| Knowledge smoke | `scripts/knowledge-smoke.mjs` | Upload, isolation, RAG citations, injection, delete | Pass |
+| Security smoke (new) | `scripts/security-smoke.mjs` | Authn on all routes, RBAC, IDOR, injection, XSS, limits, discovery scope, logout, headers, CORS | 11 passed |
+| Fault injection (manual) | `docker compose stop/kill` on the QA stack | PostgreSQL, Redis, collector | See `QA_AUDIT.md` §5 |
+| `smoke.mjs` | `npm run test:smoke` | Fresh-account sign-in | Not re-run in this stage (runs in CI before memberships are assigned) |
+
+Not covered yet: load tests, backup/restore, real devices, TLS, container image scanning, live model
+regression. See `KNOWN_LIMITATIONS.md`.

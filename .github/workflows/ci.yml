@@ -107,6 +107,9 @@ jobs:
             BROWSER_BIN="$(command -v google-chrome)" npm --prefix apps/web run test:browser
           # Runs last so its logins do not push the browser suite over the per-account login limit.
           node --test apps/web/scripts/knowledge-smoke.mjs
+          # Security regressions: authn on every route, RBAC, IDOR, injection, headers, logout.
+          printf '%s\n' "$SMOKE_PASSWORD" | docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts create-user smoke-nomember --password-stdin
+          WEB_URL=http://127.0.0.1:3000 node --test apps/web/scripts/security-smoke.mjs
       - name: Upload private CI mobile screenshots
         uses: actions/upload-artifact@v4
         with:
