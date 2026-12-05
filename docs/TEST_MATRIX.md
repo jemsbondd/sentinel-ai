@@ -22,3 +22,15 @@ Results of the Stage 1 run on 2026-12-06 (isolated `sentinel-qa` stack, `AI_PROV
 
 Not covered yet: load tests, backup/restore, real devices, TLS, container image scanning, live model
 regression. See `KNOWN_LIMITATIONS.md`.
+
+## Later increments (2026-12-06, fresh `sentinel-qa` stack)
+
+| Suite | Result |
+|---|---|
+| API unit (incl. `test_activity.py` 13, `test_scope.py` 15) | 84 passed |
+| Web unit (incl. logs and scope copy parity) | 21 passed |
+| Browser (`browser.mjs`, `experience.mjs`, `knowledge-browser.mjs` incl. activity log and Scope Manager) | 20 passed |
+| `logs-smoke.mjs` | Pass |
+| `scope-smoke.mjs` (two real administrators for four-eyes) | Pass |
+| Inventory, monitoring, collector, knowledge, security smoke | Pass |
+| 320 px overflow scan over 10 pages | No horizontal page scroll |

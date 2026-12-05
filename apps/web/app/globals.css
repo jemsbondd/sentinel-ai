@@ -496,3 +496,34 @@ html[data-theme="cyberpunk"] ::-webkit-scrollbar-track { background: var(--bg-2)
 .inventory-form > p { flex: 1 1 100%; }
 .auth-events li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .auth-events b { font-weight: 500; font-size: .75rem; color: var(--text-2); white-space: nowrap; }
+
+/* Scope Manager ------------------------------------------------------------ */
+.scope-rules { margin-top: .75rem; }
+.scope-list { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); margin-top: .6rem; }
+.scope-card { display: grid; gap: .6rem; padding: .8rem; border: 1px solid var(--border); border-left: 3px solid var(--c-muted); border-radius: var(--radius); background: var(--bg-2); transition: border-color .2s, box-shadow .2s, transform .2s; }
+.scope-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+.scope-card.status-active { border-left-color: var(--c-healthy); }
+.scope-card.status-draft, .scope-card.status-scheduled { border-left-color: var(--c-medium); }
+.scope-card.status-revoked, .scope-card.status-expired { border-left-color: var(--c-critical); opacity: .85; }
+.scope-card header { display: flex; justify-content: space-between; gap: .5rem; align-items: start; }
+.scope-card h3 { margin: 0; font-size: .95rem; overflow-wrap: anywhere; }
+.kv-grid { display: grid; gap: .3rem; margin: 0; font-size: .8rem; }
+.kv-grid div { display: grid; grid-template-columns: minmax(7rem, 35%) 1fr; gap: .5rem; }
+.kv-grid dt { color: var(--text-2); }
+.kv-grid dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.scope-target { display: inline-block; margin: 0 .3rem .2rem 0; padding: 0 .35rem; border: 1px solid var(--border-strong); border-radius: 3px; }
+.scope-target.excluded { border-style: dashed; color: var(--c-high); text-decoration: line-through; }
+.scope-actions { display: grid; gap: .5rem; padding-top: .5rem; border-top: 1px solid var(--border); }
+.inline-form { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; }
+.inline-form label { display: grid; gap: .2rem; flex: 1 1 12rem; font-size: .78rem; }
+.scope-form .wide { flex-basis: 100%; }
+.scope-form textarea, .inline-form input { width: 100%; font: inherit; color: inherit; background: var(--bg-2); border: 1px solid var(--border-strong); border-radius: var(--radius); padding: .35rem .5rem; }
+.scope-decision { margin-top: .6rem; padding: .6rem .8rem; border-radius: var(--radius); border: 1px solid; overflow-wrap: anywhere; }
+.scope-decision.allowed { color: var(--c-healthy); border-color: var(--c-healthy); background: color-mix(in srgb, var(--c-healthy) 10%, transparent); }
+.scope-decision.denied { color: var(--c-critical); border-color: var(--c-critical); background: color-mix(in srgb, var(--c-critical) 10%, transparent); }
+html[data-theme="cyberpunk"] .scope-card:hover { box-shadow: var(--glow); }
+html[data-theme="cyberpunk"] .scope-decision { text-shadow: 0 0 .4rem currentColor; }
+@media (prefers-reduced-motion: reduce) { .scope-card:hover { transform: none; } }
+.inline-form .log-check, .scope-form .log-check { flex: 1 1 100%; display: flex !important; align-items: center; }
+.inline-form .log-check input, .scope-form .log-check input { width: auto; flex: none; }
+.scope-form label { flex: 1 1 13rem; }
