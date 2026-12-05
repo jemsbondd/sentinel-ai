@@ -5,6 +5,7 @@ export type NavId =
   | "overview" | "alerts" | "monitoring" | "assets" | "topology"
   | "siem" | "incidents" | "hunting" | "mitre" | "logs" | "vulns" | "playbooks"
   | "dashboards" | "syslog" | "configs"
+  | "scope"
   | "knowledge" | "aiModels" | "pentest" | "aiShield" | "learning" | "lab" | "agents";
 
 export type NavEntry = { id: NavId; icon: IconName; path?: string; planned?: boolean };
@@ -19,6 +20,9 @@ const operate: NavEntry[] = [
 const infrastructure: NavEntry[] = [
   { id: "assets", icon: "server", path: "/assets" },
   { id: "topology", icon: "network", path: "/topology" },
+];
+const security: NavEntry[] = [
+  { id: "scope", icon: "target", path: "/scope" },
 ];
 const ai: NavEntry[] = [
   { id: "knowledge", icon: "book", path: "/knowledge" },
@@ -40,6 +44,7 @@ export const navigation: Record<Mode, NavGroup[]> = {
   professional: [
     { id: "operate", items: operate },
     { id: "infrastructure", items: infrastructure },
+    { id: "security", items: security },
     { id: "ai", items: ai },
     { id: "planned", items: [
       { id: "dashboards", icon: "grid", planned: true },
@@ -50,6 +55,7 @@ export const navigation: Record<Mode, NavGroup[]> = {
   expert: [
     { id: "operate", items: operate },
     { id: "infrastructure", items: infrastructure },
+    { id: "security", items: security },
     { id: "ai", items: ai },
     { id: "planned", items: [
       ...plannedAi,

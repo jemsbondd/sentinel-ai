@@ -27,7 +27,7 @@ export async function AppShell({ locale, children }: { locale: Locale; children:
     siem: t.nav.siem, incidents: t.nav.incidents, hunting: t.nav.hunting, mitre: t.nav.mitre, logs: t.nav.logs,
     vulns: t.nav.vulns, playbooks: t.nav.playbooks, dashboards: t.nav.dashboards, syslog: t.nav.syslog, configs: t.nav.configs,
     knowledge: t.nav.knowledge, aiModels: t.nav.aiModels, pentest: t.nav.pentest, aiShield: t.nav.aiShield,
-    learning: t.nav.learning, lab: t.nav.lab, agents: t.nav.agents,
+    learning: t.nav.learning, lab: t.nav.lab, agents: t.nav.agents, scope: t.nav.scope,
   };
   const groups: ShellNavGroup[] = navigation[mode].map((group) => ({
     id: group.id,

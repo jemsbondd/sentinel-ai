@@ -39,7 +39,8 @@ Last updated with the Stage 1 QA audit (`qa/full-platform-audit`); defect detail
 | Lab | Security Lab | Planned | `ARCHITECTURE_V4.md` §4 |
 | Metrics | CPU/RAM/storage, interface traffic, services, VPN, firewall | Planned | Shown as "Not collected" |
 | Security | SIEM, log ingestion, MITRE, incidents, vulnerabilities, threat intel | Planned | Release 4; shown as inert "Planned" |
-| Pentest | Scope/authorization, adapters (Nmap, ZAP, Greenbone, Nuclei, testssl.sh, Lynis, Trivy, Semgrep, Gitleaks, Garak, PyRIT) | Planned | Lifecycle, adapter contract and worker isolation in ARCHITECTURE_V4 §1 |
+| Pentest | Scope Manager: authorization records, four-eyes approval, scope check, revocation, audit | Tested | `SCOPE_MANAGER.md`; no tool runs |
+| Pentest | Ownership proof for public targets, adapters (Nmap, ZAP, Greenbone, Nuclei, testssl.sh, Lynis, Trivy, Semgrep, Gitleaks, Garak, PyRIT) | Planned | Lifecycle, adapter contract and worker isolation in ARCHITECTURE_V4 §1 |
 | DevSecOps | GitHub/GitLab, Semgrep, Trivy, Gitleaks, SBOM | Planned | Release 5 |
 | Automation | Workflow engine, policy/approval engine, L1–L4 levels | Planned | Release 2–3; model in ARCHITECTURE_V3 |
 | Commercial | Entitlements (Community/Professional/Business/Enterprise) | Planned | Release 5 |

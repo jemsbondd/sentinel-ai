@@ -89,13 +89,14 @@ jobs:
       - name: Provision synthetic accounts and run smoke and browser tests
         run: |
           export SMOKE_PASSWORD="$(openssl rand -hex 24)"
-          for username in smoke-user smoke-user-other smoke-viewer; do
+          for username in smoke-user smoke-user-other smoke-viewer smoke-approver; do
             printf '%s\n' "$SMOKE_PASSWORD" | docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts create-user "$username" --password-stdin
           done
           npm --prefix apps/web run test:smoke
           docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-one smoke-user admin
           docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-two smoke-user-other admin
           docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-one smoke-viewer viewer
+          docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-one smoke-approver admin
           node --test apps/web/scripts/inventory-smoke.mjs
           node --test apps/web/scripts/monitoring-smoke.mjs
           node --test apps/web/scripts/collector-smoke.mjs
@@ -111,6 +112,7 @@ jobs:
           printf '%s\n' "$SMOKE_PASSWORD" | docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts create-user smoke-nomember --password-stdin
           WEB_URL=http://127.0.0.1:3000 node --test apps/web/scripts/security-smoke.mjs
           node --test apps/web/scripts/logs-smoke.mjs
+          node --test apps/web/scripts/scope-smoke.mjs
       - name: Upload private CI mobile screenshots
         uses: actions/upload-artifact@v4
         with:

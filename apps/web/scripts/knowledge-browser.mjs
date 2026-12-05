@@ -109,3 +109,41 @@ test("activity log page streams events; viewer cannot delete", { skip: !password
     await viewer.context.close();
   }
 });
+
+test("scope manager page: draft creation, target check and viewer read-only", { skip: !password }, async () => {
+  const { context, page } = await signIn("smoke-user-other");
+  try {
+    await page.goto(web + "/en/scope");
+    await page.getByRole("heading", { name: "Scope Manager" }).waitFor();
+    await page.getByLabel("Title", { exact: true }).fill(`Browser scope ${run}`);
+    await page.getByLabel("Asset owner (organization or department)").fill("Lab team");
+    await page.getByLabel("Targets: one IP, CIDR or internal domain per line").fill("172.20.30.0/24");
+    await page.getByLabel("I confirm there is written permission to test these targets").check();
+    await page.getByRole("button", { name: "Create draft" }).click();
+    await page.getByText("Saved.").waitFor();
+    await page.getByRole("heading", { name: `Browser scope ${run}` }).waitFor();
+    await page.getByLabel("IP, CIDR or domain").fill("172.20.30.9");
+    await page.getByRole("button", { name: "Check", exact: true }).click();
+    await page.getByText("The authorization is not approved yet").waitFor();
+    // The only administrator of this organization drafted it, so approval is refused (four-eyes).
+    const card = page.locator("article", { has: page.getByRole("heading", { name: `Browser scope ${run}` }) });
+    await card.getByLabel("I have reviewed the authorization document").check();
+    await card.getByRole("button", { name: "Approve" }).click();
+    await page.getByText("The administrator who drafted it cannot approve it.").waitFor();
+    await shot(page, "scope-manager-en.png");
+    await page.locator("article", { has: page.getByRole("heading", { name: `Browser scope ${run}` }) }).getByRole("button", { name: "Delete draft" }).click();
+    await page.getByText("Saved.").waitFor();
+  } finally {
+    await context.close();
+  }
+  const viewer = await signIn("smoke-viewer", { width: 390, height: 844 });
+  try {
+    await viewer.page.goto(web + "/uz/scope");
+    await viewer.page.getByRole("heading", { name: "Ruxsat doirasi" }).waitFor();
+    await viewer.page.getByText("Ruxsatlarni faqat administratorlar yaratadi, tasdiqlaydi va bekor qiladi.").waitFor();
+    assert.equal(await viewer.page.getByRole("button", { name: "Qoralama yaratish" }).count(), 0);
+    assert.equal(await viewer.page.evaluate(() => document.documentElement.scrollWidth), 390);
+  } finally {
+    await viewer.context.close();
+  }
+});
