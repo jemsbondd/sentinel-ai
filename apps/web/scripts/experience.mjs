@@ -1,0 +1,225 @@
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { chromium } from "playwright-core";
+
+const web = process.env.WEB_URL ?? "http://127.0.0.1:3000";
+const password = process.env.SMOKE_PASSWORD;
+const shots = process.env.UI_SCREENSHOT_DIR;
+const skip = !password;
+const titles = { easy: "Your IT at a glance", professional: "Infrastructure overview", expert: "Cyber command center" };
+const names = { easy: "Easy", professional: "Professional", expert: "Expert" };
+const themes = {
+  "cyber-dark": "Cyber Dark", "cyber-blue": "Cyber Blue", "cyber-green": "Cyber Green", "cyber-purple": "Cyber Purple",
+  graphite: "Graphite", "enterprise-light": "Enterprise Light", "oled-black": "OLED Black", "command-center": "Command Center",
+};
+let browser;
+
+before(async () => { browser = await chromium.launch({ executablePath: process.env.BROWSER_BIN || undefined }); });
+after(async () => { await browser?.close(); });
+
+// The API allows 10 logins per account per minute (a security control we must not loosen), so each
+// account signs in once through the real form and every test reuses that browser session state.
+const states = new Map();
+async function signedInState(username) {
+  if (!states.has(username)) {
+    states.set(username, (async () => {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      await page.goto(web + "/en/sign-in");
+      await page.getByLabel("Username").fill(username);
+      await page.getByLabel("Password").fill(password);
+      await page.getByRole("button", { name: "Sign in" }).click();
+      await page.getByRole("button", { name: "Sign out" }).waitFor();
+      const state = await context.storageState();
+      await context.close();
+      return state;
+    })());
+  }
+  return states.get(username);
+}
+
+async function session(username, viewport = { width: 1440, height: 900 }, colorScheme = "dark") {
+  const context = await browser.newContext({ viewport, colorScheme, storageState: await signedInState(username) });
+  const page = await context.newPage();
+  const problems = [];
+  page.on("pageerror", (error) => problems.push("pageerror: " + error.message));
+  page.on("console", (message) => { if (message.type() === "error") problems.push("console: " + message.text()); });
+  await page.goto(web + "/en");
+  await page.getByRole("button", { name: "Sign out" }).waitFor();
+  return { context, page, problems };
+}
+
+const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+const pickMode = async (page, mode) => {
+  await page.getByRole("radio", { name: names[mode] }).click();
+  await page.getByRole("heading", { level: 1, name: titles[mode] }).waitFor();
+};
+
+test("experience modes switch instantly, persist across reloads and keep the session", { skip }, async () => {
+  const { context, page, problems } = await session("smoke-user");
+  try {
+    for (const mode of ["easy", "expert", "professional"]) {
+      await pickMode(page, mode);
+      assert.equal(await page.locator("html").getAttribute("data-mode"), mode);
+      await page.reload();
+      await page.getByRole("heading", { level: 1, name: titles[mode] }).waitFor();
+      assert.equal(await page.getByRole("radio", { name: names[mode] }).getAttribute("aria-checked"), "true");
+      await page.getByRole("button", { name: "Sign out" }).waitFor();
+    }
+    assert.deepEqual(problems, []);
+  } finally { await context.close(); }
+});
+
+test("modes expose distinct, honestly labelled content", { skip }, async () => {
+  const { context, page } = await session("smoke-user");
+  try {
+    await pickMode(page, "easy");
+    await page.getByRole("link", { name: "Download report" }).waitFor();
+    await page.getByRole("heading", { name: "Security status" }).waitFor();
+    assert.ok(await page.getByText("Security scanning is not connected").isVisible());
+    await pickMode(page, "expert");
+    await page.getByRole("heading", { name: "MITRE ATT&CK coverage" }).waitFor();
+    assert.ok(await page.getByText("No detections or rules are mapped").isVisible());
+    assert.ok(await page.locator(".chip.planned").first().isVisible());
+    assert.ok(await page.getByText("Every device and check in this environment is simulated").isVisible());
+    await pickMode(page, "professional");
+    await page.getByRole("heading", { name: "CPU, memory and storage" }).waitFor();
+  } finally { await context.close(); }
+});
+
+test("all eight themes apply, persist and never overflow", { skip }, async () => {
+  const { context, page, problems } = await session("smoke-user");
+  const seen = new Set();
+  try {
+    for (const [id, label] of Object.entries(themes)) {
+      await page.getByLabel("Theme").selectOption({ label });
+      await page.waitForFunction((theme) => document.documentElement.dataset.theme === theme, id);
+      seen.add(await page.evaluate(() => getComputedStyle(document.body).backgroundColor));
+      assert.equal(await overflow(page), 0, id);
+      if (shots) {
+        await mkdir(shots, { recursive: true });
+        await page.screenshot({ path: join(shots, `theme-${id}.png`) });
+      }
+    }
+    assert.ok(seen.size >= 7, "themes should produce distinct backgrounds");
+    await page.getByLabel("Theme").selectOption({ label: "Graphite" });
+    await page.waitForTimeout(400);
+    await page.reload();
+    assert.equal(await page.locator("html").getAttribute("data-theme"), "graphite");
+    assert.deepEqual(problems, []);
+  } finally { await context.close(); }
+});
+
+test("no horizontal overflow in any mode across supported resolutions", { skip }, async () => {
+  const { context, page } = await session("smoke-user");
+  try {
+    for (const mode of ["easy", "professional", "expert"]) {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(web + "/en");
+      await pickMode(page, mode);
+      for (const [width, height] of [[320, 700], [375, 812], [768, 1024], [1366, 768], [1920, 1080], [2560, 1440]]) {
+        await page.setViewportSize({ width, height });
+        for (const path of ["/en", "/en/assets", "/en/topology", "/en/monitoring"]) {
+          await page.goto(web + path);
+          await page.locator("main#main").waitFor();
+          assert.ok((await overflow(page)) <= 0, `${mode} ${path} at ${width}px overflows`);
+        }
+      }
+    }
+  } finally { await context.close(); }
+});
+
+test("command palette: Ctrl+K, search, keyboard navigation, Esc", { skip }, async () => {
+  const { context, page } = await session("smoke-user");
+  try {
+    await page.keyboard.press("Control+k");
+    const dialog = page.getByRole("dialog", { name: "Command palette" });
+    await dialog.waitFor();
+    await page.keyboard.type("core");
+    await dialog.getByRole("option", { name: /Core switch/ }).waitFor();
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type("monitoring");
+    await page.keyboard.press("Enter");
+    await page.waitForURL(/\/en\/monitoring$/, { waitUntil: "commit" });
+  } finally { await context.close(); }
+});
+
+test("viewer role stays read-only in Expert mode and API proxies reject anonymous callers", { skip }, async () => {
+  const { context, page } = await session("smoke-viewer");
+  try {
+    await pickMode(page, "expert");
+    assert.ok(await page.locator(".chip.role").filter({ hasText: "Viewer" }).isVisible());
+    await page.goto(web + "/en/monitoring");
+    await page.getByRole("heading", { name: "Check schedule" }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Save schedule" }).count(), 0);
+  } finally { await context.close(); }
+  const anonymousReport = await fetch(web + "/api/report?locale=en", { redirect: "manual" });
+  assert.equal(anonymousReport.status, 401);
+  const anonymousSearch = await fetch(web + "/api/search?q=core");
+  assert.deepEqual(await anonymousSearch.json(), []);
+});
+
+test("one-click report downloads live data for the signed-in organization only", { skip }, async () => {
+  const { context, page } = await session("smoke-user");
+  try {
+    await pickMode(page, "easy");
+    const download = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Download report" }).click();
+    const file = await download;
+    assert.match(file.suggestedFilename(), /^sentinel-report-\d{4}-\d{2}-\d{2}\.md$/);
+    const text = await (await import("node:fs/promises")).readFile(await file.path(), "utf8");
+    assert.match(text, /# Sentinel AI status report/);
+    assert.match(text, /simulated/);
+  } finally { await context.close(); }
+});
+
+test("Uzbek localization of shell and dashboards", { skip }, async () => {
+  const { context, page } = await session("smoke-user");
+  try {
+    await page.goto(web + "/uz");
+    await page.getByRole("radio", { name: "Oddiy" }).click();
+    await page.getByRole("heading", { level: 1, name: "IT holatingiz bir qarashda" }).waitFor();
+    await page.getByRole("radio", { name: "Ekspert" }).click();
+    await page.getByRole("heading", { level: 1, name: "Kiber boshqaruv markazi" }).waitFor();
+  } finally { await context.close(); }
+});
+
+test("screenshots", { skip: skip || !shots }, async () => {
+  await mkdir(shots, { recursive: true });
+  const { context, page } = await session("smoke-user", { width: 1440, height: 900 });
+  try {
+    for (const mode of ["easy", "professional", "expert"]) {
+      await pickMode(page, mode);
+      await page.getByLabel("Theme").selectOption({ label: "Cyber Dark" });
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: join(shots, `mode-${mode}.png`), fullPage: true });
+    }
+    await page.getByRole("button", { name: "AI Copilot", exact: true }).click();
+    await page.getByRole("complementary", { name: "AI Copilot" }).waitFor();
+    await page.screenshot({ path: join(shots, "copilot.png") });
+    await page.getByRole("button", { name: "AI Copilot", exact: true }).click();
+    await page.getByRole("button", { name: "Search devices, pages, commands… Ctrl K" }).click();
+    await page.keyboard.type("core");
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: join(shots, "command-palette.png") });
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 375, height: 812 });
+    await pickMode(page, "expert");
+    await page.screenshot({ path: join(shots, "mobile-expert.png"), fullPage: true });
+    await pickMode(page, "easy");
+    await page.screenshot({ path: join(shots, "mobile-easy.png"), fullPage: true });
+    await page.getByLabel("Theme").selectOption({ label: "Enterprise Light" });
+    await page.waitForTimeout(300);
+    await pickMode(page, "professional");
+    await page.screenshot({ path: join(shots, "mobile-professional-light.png"), fullPage: true });
+    await page.setViewportSize({ width: 2560, height: 1440 });
+    await page.getByLabel("Theme").selectOption({ label: "Command Center" });
+    await pickMode(page, "expert");
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: join(shots, "wall-display-command-center.png") });
+  } finally { await context.close(); }
+});

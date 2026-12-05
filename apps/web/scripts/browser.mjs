@@ -9,6 +9,14 @@ const password = process.env.SMOKE_PASSWORD;
 const username = process.env.SMOKE_USERNAME ?? "smoke-user";
 let browser;
 
+// Below 1024px the sidebar is an off-canvas drawer; open it like a user would before using a nav link.
+async function nav(page, name, options = {}) {
+  await page.locator(".topbar").waitFor();
+  const menu = page.getByRole("button", { name: /Open navigation|Navigatsiyani ochish/ });
+  if (await menu.isVisible()) await menu.click();
+  await page.getByRole("link", { name, ...options }).click();
+}
+
 before(async () => {
   browser = await chromium.launch({
     executablePath: process.env.BROWSER_BIN || undefined,
@@ -42,7 +50,8 @@ for (const width of [320, 375, 768, 1440]) {
       await page.getByRole("link", { name: "English" }).click();
       await page.getByRole("heading", { name: "Infrastructure overview" }).waitFor();
       assert.equal(await page.locator("html").getAttribute("lang"), "en");
-      await page.getByRole("link", { name: "Alerts", exact: true }).click();
+      await nav(page, "Alerts", { exact: true });
+      await page.waitForURL(/#alerts$/);
       assert.equal(new URL(page.url()).hash, "#alerts");
     } finally {
       await page.close();
@@ -84,12 +93,12 @@ test("authenticated inventory and interactive topology on mobile", { skip: !pass
     await page.getByLabel("Username").fill(username);
     await page.getByLabel("Password").fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.getByRole("link", { name: "Asset inventory" }).click();
+    await nav(page, "Asset inventory");
     await page.getByRole("heading", { name: "Asset inventory" }).waitFor();
     await page.getByRole("link", { name: "Core switch" }).click();
     await page.getByRole("heading", { name: "Monitoring history" }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
-    await page.getByRole("link", { name: "Network topology" }).click();
+    await nav(page, "Network topology");
     await page.getByRole("button", { name: /Core switch/ }).click();
     await page.getByRole("button", { name: "Application server", exact: true }).click();
     await page.getByRole("heading", { name: "Application server" }).waitFor();
@@ -108,7 +117,7 @@ test("mobile monitoring, alert audit and localization", { skip: !password }, asy
     await page.getByLabel("Username").fill(username);
     await page.getByLabel("Password").fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.getByRole("link", { name: "Monitoring", exact: true }).click();
+    await nav(page, "Monitoring", { exact: true });
     await page.getByRole("heading", { name: "Monitoring", exact: true }).waitFor();
     await page.getByText("Discovery, topology and monitoring results are simulated.").waitFor();
     await page.getByRole("heading", { name: "Synthetic devices" }).waitFor();
@@ -139,7 +148,7 @@ test("collector settings and synthetic status at phone and tablet widths", { ski
     await page.getByLabel("Username").fill(username);
     await page.getByLabel("Password").fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.getByRole("link", { name: "Monitoring", exact: true }).click();
+    await nav(page, "Monitoring", { exact: true });
     const section = page.getByRole("heading", { name: "Collector · Simulation" }).locator("..");
     const vm = section.getByRole("listitem").filter({ hasText: "Build VM" });
     await vm.locator("span").filter({ hasText: /SNMPV3/ }).waitFor();

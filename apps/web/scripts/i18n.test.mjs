@@ -1,0 +1,32 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { copy } from "../app/ui-copy.ts";
+import { messages } from "../app/messages.ts";
+import { inventoryCopy } from "../app/inventory.ts";
+import { monitoringCopy } from "../app/monitoring-copy.ts";
+
+function flatten(value, prefix = "") {
+  if (Array.isArray(value)) return [[prefix + "[]" + value.length, value.every((item) => typeof item === "string" && item.trim())]];
+  if (value && typeof value === "object") return Object.entries(value).flatMap(([key, child]) => flatten(child, prefix ? `${prefix}.${key}` : key));
+  return [[prefix, typeof value === "string" ? value.trim().length > 0 : true]];
+}
+
+for (const [name, dictionary] of Object.entries({ ui: copy, messages, inventory: inventoryCopy, monitoring: monitoringCopy })) {
+  test(`${name}: every locale has identical, non-empty keys`, () => {
+    const reference = flatten(dictionary.en);
+    for (const locale of Object.keys(dictionary).filter((key) => key !== "en")) {
+      const other = flatten(dictionary[locale]);
+      assert.deepEqual(other.map(([key]) => key), reference.map(([key]) => key), `${name}.${locale} keys differ from en`);
+      assert.ok(other.every(([, ok]) => ok), `${name}.${locale} has an empty string`);
+    }
+  });
+}
+
+test("template placeholders are preserved across locales", () => {
+  const placeholders = (text) => (String(text).match(/\{\w+\}/g) ?? []).sort().join();
+  const walk = (en, other, path) => {
+    if (typeof en === "string") assert.equal(placeholders(other), placeholders(en), path);
+    else if (en && typeof en === "object") for (const key of Object.keys(en)) walk(en[key], other[key], `${path}.${key}`);
+  };
+  walk(copy.en, copy.uz, "ui");
+});

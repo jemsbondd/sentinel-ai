@@ -44,6 +44,7 @@ jobs:
           cache-dependency-path: apps/web/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - run: npm run typecheck
       - run: npm run test:unit
       - run: npm run build
 
@@ -95,12 +96,20 @@ jobs:
           node --test apps/web/scripts/monitoring-smoke.mjs
           node --test apps/web/scripts/collector-smoke.mjs
           MONITORING_SCREENSHOT_DIR="$RUNNER_TEMP/sentinel-monitoring-preview" \
+            UI_SCREENSHOT_DIR="$RUNNER_TEMP/sentinel-ui-v2" \
             BROWSER_BIN="$(command -v google-chrome)" npm --prefix apps/web run test:browser
       - name: Upload private CI mobile screenshots
         uses: actions/upload-artifact@v4
         with:
           name: synthetic-monitoring-mobile
           path: ${{ runner.temp }}/sentinel-monitoring-preview/*.png
+          retention-days: 7
+          if-no-files-found: error
+      - name: Upload private CI experience-mode and theme screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: enterprise-ui-v2-screenshots
+          path: ${{ runner.temp }}/sentinel-ui-v2/*.png
           retention-days: 7
           if-no-files-found: error
       - if: failure()

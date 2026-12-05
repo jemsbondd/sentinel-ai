@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Locale } from "./messages";
@@ -41,14 +42,18 @@ export async function requestOrigin(): Promise<URL | null> {
   );
 }
 
-export async function currentSession(): Promise<{ username?: string; unavailable?: boolean } | null> {
+export async function hasSessionCookie() {
+  return Boolean((await cookies()).get(cookieName)?.value);
+}
+
+export const currentSession = cache(async (): Promise<{ username?: string; unavailable?: boolean } | null> => {
   const token = (await cookies()).get(cookieName)?.value;
   if (!token) return null;
   const response = await request("me", { headers: authorization(token) });
   if (response?.status === 401) return null;
   if (!response?.ok) return { unavailable: true };
   return response.json();
-}
+});
 
 export async function signIn(locale: Locale, form: FormData) {
   "use server";

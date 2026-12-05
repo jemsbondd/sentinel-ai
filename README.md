@@ -117,3 +117,7 @@ Compose sintetik jadvalni alohida `collector` servisida bajaradi. Servisda host 
 `GET /collector` holat va oxirgi tekshiruv natijasini ko‘rsatadi. `PUT /collector` va `GET /collector/audit` faqat admin uchun. Auditga administrator, vaqt va allowlist o‘zgarishi yoziladi. `GET /assets/{id}/history` natijasida collector protokoli va zarur bo‘lsa xavfsiz xato kodi ko‘rinadi. Monitoring sahifasida holat, so‘nggi tekshiruv va xato o‘zbekcha hamda inglizcha chiqadi.
 
 Mock SNMPv3 profili authPriv, SHA-256 va AES-128 uchun belgilangan. Mock fixture tarmoq transporti, DNS, shell yoki haqiqiy credential ishlatmaydi. Qurilma va kutubxona mosligini real laboratoriyada tekshirish alohida tasdiq talab qiladi. Kelajakdagi credential faqat serverdagi secret reference sifatida ishlatiladi. Qarang: [collector dizayni](docs/COLLECTOR_DESIGN.md).
+
+
+## Enterprise UI v2
+Three experience modes (Easy / Professional / Expert), eight themes, command palette (Ctrl+K) and honest data labelling. See `docs/UI_V2.md`, `docs/DESIGN_SYSTEM.md`, `docs/CAPABILITY_MATRIX.md`, `docs/ROADMAP.md` and `docs/ARCHITECTURE_V3.md`.
