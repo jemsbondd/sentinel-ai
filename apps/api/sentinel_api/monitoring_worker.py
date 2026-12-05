@@ -8,6 +8,7 @@ from uuid import uuid4
 
 import psycopg
 
+from .activity import write_event
 from .collector import SimulatedIcmpProvider
 from .collector_mock import FIXTURES, Target, check
 from .storage import connect_postgres
@@ -32,6 +33,7 @@ def resolve_alert(connection, org_id, asset_id, kind="recovered", actor_id=None)
     ).fetchone()
     if row:
         record_event(connection, org_id, row[0], kind, row[1], actor_id)
+    return bool(row)
 
 
 def process_due_organization() -> bool:
@@ -63,6 +65,8 @@ def process_due_organization() -> bool:
             (org_id, eligible_addresses),
         ).fetchall()
         provider = SimulatedIcmpProvider()
+        up = down = 0
+        events = []
         for asset_id, name, address in assets:
             target = targets.get(address)
             result = asyncio.run(check(target, iteration // 2)) if target else None
@@ -85,8 +89,18 @@ def process_due_organization() -> bool:
                 ),
             ).fetchone()[0]
             if observation.reachable:
-                resolve_alert(connection, org_id, asset_id)
+                up += 1
+                if resolve_alert(connection, org_id, asset_id):
+                    events.append(
+                        (
+                            "alert.recovered",
+                            "info",
+                            f"{name} ({address}) is reachable again",
+                            asset_id,
+                        )
+                    )
                 continue
+            down += 1
 
             alert = connection.execute(
                 """INSERT INTO monitoring_alerts (org_id, id, asset_id, device_name, opened_at)
@@ -97,6 +111,14 @@ def process_due_organization() -> bool:
             ).fetchone()
             if alert:
                 record_event(connection, org_id, alert[0], "opened", observed)
+                events.append(
+                    (
+                        "alert.opened",
+                        "error",
+                        f"{name} ({address}) is unreachable",
+                        asset_id,
+                    )
+                )
 
         connection.execute(
             """UPDATE monitoring_schedules
@@ -105,6 +127,24 @@ def process_due_organization() -> bool:
                WHERE org_id = %s""",
             (org_id,),
         )
+    # Written after the transaction commits, so the log never shows a rolled-back change.
+    for action, level, message, asset_id in events:
+        write_event(
+            org_id,
+            "monitoring",
+            action,
+            message,
+            level=level,
+            details={"asset_id": asset_id},
+        )
+    write_event(
+        org_id,
+        "monitoring",
+        "cycle.completed",
+        f"Synthetic check cycle {iteration}: {up} up, {down} down",
+        level="debug",
+        details={"iteration": iteration, "up": up, "down": down},
+    )
     return True
 
 

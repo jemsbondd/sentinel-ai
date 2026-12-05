@@ -108,7 +108,16 @@ export function ExpertDashboard({ locale, d }: { locale: Locale; d: Dashboard })
 
         <Unavailable locale={locale} title={x.mitre} why={x.mitreWhy} needs={t.needs.siem} span={4} />
         <Unavailable locale={locale} title={x.risk} why={x.riskWhy} needs={t.needs.risk} span={4} />
-        <Unavailable locale={locale} title={x.auth} why={x.authWhy} needs={t.needs.auth} span={4} />
+        {d.auth ? <Widget locale={locale} title={x.auth} kind="live" source={x.authSource} at={d.auth.at} span={4}
+          state={isOk(d.auth) ? (d.auth.data.events.length ? "ok" : "empty") : d.auth.state}
+          actions={<Link className="btn small" href={`/${locale}/logs`}>{x.openLog}</Link>}>
+          <ul className="kv auth-events" role="list">
+            {isOk(d.auth) && d.auth.data.events.map((event) => <li key={event.id}>
+              <span><span className={`log-level level-${event.level}`}>{event.level === "security" ? x.authFailed : x.authOk}</span> {event.actor}</span>
+              <b><time dateTime={event.ts}>{formatTime(event.ts, locale)}</time></b>
+            </li>)}
+          </ul>
+        </Widget> : <Unavailable locale={locale} title={x.auth} why={x.authWhy} needs={t.needs.auth} span={4} />}
         <Unavailable locale={locale} title={x.stream} why={x.streamWhy} needs={t.needs.siem} span={4} />
         <Unavailable locale={locale} title={x.throughput} why={x.throughputWhy} needs={t.needs.traffic} span={4} kind="unavailable" />
         <Unavailable locale={locale} title={x.findings} why={x.findingsWhy} needs={t.needs.ai} span={4} />

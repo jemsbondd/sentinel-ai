@@ -20,3 +20,6 @@ flow · **P2** degraded behaviour with a workaround · **P3** minor · **P4** co
 | BUG-013 | P2 | No backup or restore tooling, although PR #10's updater asks for a verified backup id | Review | Open | Stage 6 (recovery) |
 | BUG-014 | P3 | PR #1 (old scaffold) is still open and could be merged by mistake | Repo inventory | Open | Owner decision: close it |
 | BUG-015 | P3 | CI `push` trigger covers only `main` and `feat/**`; `qa/**` branches run only on pull requests | Repo inventory | Open | Owner decision |
+| BUG-016 | P3 | At 320 px, the knowledge and AI pages scrolled sideways: visually hidden table headers escaped the table scroller | Overflow scan | Fixed | `.table-wrap { position: relative }`; browser overflow tests |
+| BUG-017 | P3 | At 320 px in Uzbek, long button labels and the account block widened the page | Browser test | Fixed | Buttons wrap on narrow screens |
+| BUG-018 | P4 | Expert "Recent authentication events" widget said the API exposes no such events | Review | Fixed | Widget now reads sign-in events from the activity log |

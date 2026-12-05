@@ -13,6 +13,7 @@ const names = { easy: "Easy", professional: "Professional", expert: "Expert" };
 const themes = {
   "cyber-dark": "Cyber Dark", "cyber-blue": "Cyber Blue", "cyber-green": "Cyber Green", "cyber-purple": "Cyber Purple",
   graphite: "Graphite", "enterprise-light": "Enterprise Light", "oled-black": "OLED Black", "command-center": "Command Center",
+  cyberpunk: "Cyberpunk Neon",
 };
 let browser;
 
@@ -89,7 +90,7 @@ test("modes expose distinct, honestly labelled content", { skip }, async () => {
   } finally { await context.close(); }
 });
 
-test("all eight themes apply, persist and never overflow", { skip }, async () => {
+test("all nine themes apply, persist and never overflow", { skip }, async () => {
   const { context, page, problems } = await session("smoke-user");
   const seen = new Set();
   try {
@@ -103,7 +104,7 @@ test("all eight themes apply, persist and never overflow", { skip }, async () =>
         await page.screenshot({ path: join(shots, `theme-${id}.png`) });
       }
     }
-    assert.ok(seen.size >= 7, "themes should produce distinct backgrounds");
+    assert.ok(seen.size >= 8, "themes should produce distinct backgrounds");
     await page.getByLabel("Theme").selectOption({ label: "Graphite" });
     await page.waitForTimeout(400);
     await page.reload();

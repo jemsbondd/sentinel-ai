@@ -4,12 +4,12 @@ export type Mode = (typeof modes)[number];
 
 export const themes = [
   "cyber-dark", "cyber-blue", "cyber-green", "cyber-purple",
-  "graphite", "enterprise-light", "oled-black", "command-center",
+  "graphite", "enterprise-light", "oled-black", "command-center", "cyberpunk",
 ] as const;
 export type Theme = (typeof themes)[number];
 
 export const defaultMode: Mode = "professional";
-export const defaultTheme: Theme = "cyber-dark";
+export const defaultTheme: Theme = "cyberpunk";
 export const modeCookie = "sentinel_mode";
 export const themeCookie = "sentinel_theme";
 export const preferenceMaxAge = 60 * 60 * 24 * 365;

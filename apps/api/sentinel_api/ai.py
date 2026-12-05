@@ -21,6 +21,7 @@ from sentinel_ai_gateway import (
 
 from .auth import BoundedBodyRoute, no_cache
 from .inventory import Admin, Member
+from .activity import write_event
 from .storage import connect_postgres
 
 router = APIRouter(
@@ -229,6 +230,13 @@ def save_settings(payload: ModelSelection, member: Admin):
             "settings",
             detail=f"chat={names[0]} embedding={names[1]}",
         )
+    write_event(
+        member.org_id,
+        "ai",
+        "models.saved",
+        f"AI models set: chat {names[0]}, embedding {names[1]}",
+        actor=member.username,
+    )
     return {"chat": names[0], "embedding": names[1]}
 
 

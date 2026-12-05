@@ -60,3 +60,14 @@ html[data-theme="command-center"] { font-size: 125%; }
   --warn-bg: color-mix(in srgb, var(--c-high) 18%, transparent);
   --bar: var(--accent);
 }
+
+/* Cyberpunk Neon (default): deep violet-black, cyan and magenta neon. Effects live in globals.css. */
+html[data-theme="cyberpunk"] {
+  --bg: #07040f; --bg-2: #0d0819; --surface: #120b22; --surface-2: #1b1033;
+  --border: #2e1d52; --border-strong: #5a3a9a; --text: #f3eeff; --text-2: #b8a8de;
+  --accent: #00e5ff; --accent-2: #ff2a6d; --accent-contrast: #00141a;
+  --c-critical: #ff3b6b; --c-high: #ff8a3d; --c-medium: #f9e300; --c-healthy: #39ff9f; --c-info: #00e5ff; --c-muted: #8a7bb0;
+  --focus: #f9e300; --shadow: 0 0 0 1px #00e5ff14, 0 8px 24px #00000080;
+  --glow: 0 0 .45rem #00e5ff99, 0 0 1.4rem #00e5ff33; --glow-2: 0 0 .45rem #ff2a6d99, 0 0 1.4rem #ff2a6d33;
+  --radius: 3px; --font: "Rajdhani", "Orbitron", Inter, "Segoe UI", system-ui, sans-serif;
+}
