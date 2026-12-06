@@ -53,3 +53,23 @@ SIEM/EDR is connected.
 When real metrics are connected for the organization (docs/METRICS.md), the status answer includes the
 servers, and the bot sends a message when a server becomes critical or stops answering, and again when
 it is healthy. Each change is sent once (state kept in Redis per chat).
+
+## FortiGate attack alerts
+
+When a FortiGate sends its logs to the Nazar syslog receiver (**Syslog → add source** with the firewall's
+address), the bot checks the new lines every 30 seconds. It reacts to **anomaly** (DoS: `udp_flood`,
+`tcp_syn_flood`, …) and **IPS** events and sends each linked chat a message in this layout: time, type,
+level, attacker IP / country / ports, target, attack name, service, protocol, repeats, action, FortiGuard
+message and link, and a VPN/Proxy block.
+
+- **Level** is set per chat in the bot: *Sozlamalar → ⚔️ Hujum xabarlari*. The button cycles through
+  critical only, critical + high (the default), all, and off.
+- **No flood:** the same attacker + attack is announced at most once per 10 minutes, with at most 10 messages
+  per round. Anything beyond that becomes one "… and N more" line.
+- **Target** is the asset's name when the destination address is a registered asset. Otherwise it is the
+  firewall's device name. Internal addresses are never written into the message.
+- **VPN/Proxy (IPHub):** set `IPHUB_API_KEY` (the free plan at iphub.info allows 1000 lookups a day) to fill in
+  "Regular IP / VPN-Proxy-hosting", ISP and country. Only the attacker's **public** IP is sent to iphub.info.
+  Answers are cached for a day. Without a key the message says "not checked".
+- FortiGate setup: `config log syslogd setting` → `set status enable`, `set server <nazar-host>`,
+  `set port 5514`, `set format default`. Make sure anomaly/IPS logging is enabled in the DoS and IPS policies.

@@ -26,7 +26,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import psycopg
 from redis.exceptions import RedisError
 
-from . import metrics
+from . import fortigate, metrics
 from .activity import write_event
 from .credentials import digest
 from .storage import connect_postgres, connect_redis
@@ -45,6 +45,9 @@ NOTIFY_EVERY = 30
 LINK_ATTEMPTS = 5
 MESSAGES_PER_MINUTE = 30
 MODES = ("easy", "professional", "expert")
+ATTACK_LEVELS = ("critical", "high", "all", "off")
+ATTACK_MESSAGES_PER_ROUND = 10
+ATTACK_REPEAT_SECONDS = 600
 LOCALES = ("uz", "ru", "en")
 
 # ---------- texts ----------
@@ -119,6 +122,43 @@ T = {
             "in_progress": "jarayonda",
         },
         "reviewed": "ko‘rilgan",
+        "atk_title": "🌊 FORTIGATE HUJUM OGOHLANTIRISHI",
+        "atk_time": "📅 Vaqt",
+        "atk_kind": "🔖 Tur",
+        "atk_level": "Daraja",
+        "atk_net": "🌐 Tarmoq",
+        "atk_src": "💀 Hujumchi IP",
+        "atk_country": "🌍 Mamlakat",
+        "atk_sport": "🔌 Src port",
+        "atk_target": "🔥 Maqsad",
+        "atk_dport": "🔌 Dst port",
+        "atk_attack": "⚔️ Hujum",
+        "atk_name": "🏷 Nomi",
+        "atk_service": "🛠 Servis",
+        "atk_proto": "📡 Proto",
+        "atk_repeats": "🔢 Takror",
+        "atk_times": "{n} marta",
+        "atk_action": "🎬 Harakat",
+        "atk_msg": "📝 Xabar",
+        "atk_vpn": "🕵️ VPN/Proxy",
+        "atk_isp": "🏢 ISP",
+        "atk_firewall": "Firewall",
+        "rep": {
+            "residential": "✅ Oddiy IP (VPN/Proxy emas)",
+            "hosting": "⚠️ VPN/Proxy yoki hosting IP",
+            "mixed": "❔ Aralash/aniq emas",
+        },
+        "rep_off": "❔ Tekshirilmadi (IPHub kaliti sozlanmagan)",
+        "rep_private": "🏠 Ichki (xususiy) manzil",
+        "rep_fail": "❔ IPHub hozir javob bermadi",
+        "atk_more": "… yana {n} ta hujum yozuvi bor (Nazar → Kiberxavfsizlik).",
+        "atk_levels": {
+            "critical": "faqat kritik",
+            "high": "kritik + yuqori",
+            "all": "hammasi",
+            "off": "o‘chiq",
+        },
+        "atk_button": "⚔️ Hujum xabarlari: {level}",
         "srv_title": "🖥 <b>Serverlar</b> (Prometheus, jonli)",
         "srv_counts": "Serverlar: <b>{n}</b> · sog‘lom {ok} · ogohlantirish {warn} · kritik/javobsiz {bad}",
         "srv_problem": "🖥 {name}: {state}",
@@ -210,6 +250,43 @@ T = {
             "in_progress": "в работе",
         },
         "reviewed": "просмотрено",
+        "atk_title": "🌊 ОПОВЕЩЕНИЕ ОБ АТАКЕ FORTIGATE",
+        "atk_time": "📅 Время",
+        "atk_kind": "🔖 Тип",
+        "atk_level": "Уровень",
+        "atk_net": "🌐 Сеть",
+        "atk_src": "💀 IP атакующего",
+        "atk_country": "🌍 Страна",
+        "atk_sport": "🔌 Src порт",
+        "atk_target": "🔥 Цель",
+        "atk_dport": "🔌 Dst порт",
+        "atk_attack": "⚔️ Атака",
+        "atk_name": "🏷 Название",
+        "atk_service": "🛠 Сервис",
+        "atk_proto": "📡 Протокол",
+        "atk_repeats": "🔢 Повторов",
+        "atk_times": "{n} раз",
+        "atk_action": "🎬 Действие",
+        "atk_msg": "📝 Сообщение",
+        "atk_vpn": "🕵️ VPN/Proxy",
+        "atk_isp": "🏢 ISP",
+        "atk_firewall": "Firewall",
+        "rep": {
+            "residential": "✅ Обычный IP (не VPN/Proxy)",
+            "hosting": "⚠️ VPN/Proxy или хостинг",
+            "mixed": "❔ Смешанный/неясно",
+        },
+        "rep_off": "❔ Не проверено (ключ IPHub не задан)",
+        "rep_private": "🏠 Внутренний (частный) адрес",
+        "rep_fail": "❔ IPHub сейчас не ответил",
+        "atk_more": "… и ещё записей об атаках: {n} (Nazar → Кибербезопасность).",
+        "atk_levels": {
+            "critical": "только критические",
+            "high": "критические + высокие",
+            "all": "все",
+            "off": "выкл.",
+        },
+        "atk_button": "⚔️ Атаки: {level}",
         "srv_title": "🖥 <b>Серверы</b> (Prometheus, живые)",
         "srv_counts": "Серверы: <b>{n}</b> · норма {ok} · предупр. {warn} · критично/нет ответа {bad}",
         "srv_problem": "🖥 {name}: {state}",
@@ -297,6 +374,43 @@ T = {
             "in_progress": "in progress",
         },
         "reviewed": "reviewed",
+        "atk_title": "🌊 FORTIGATE ATTACK ALERT",
+        "atk_time": "📅 Time",
+        "atk_kind": "🔖 Type",
+        "atk_level": "Level",
+        "atk_net": "🌐 Network",
+        "atk_src": "💀 Attacker IP",
+        "atk_country": "🌍 Country",
+        "atk_sport": "🔌 Src port",
+        "atk_target": "🔥 Target",
+        "atk_dport": "🔌 Dst port",
+        "atk_attack": "⚔️ Attack",
+        "atk_name": "🏷 Name",
+        "atk_service": "🛠 Service",
+        "atk_proto": "📡 Proto",
+        "atk_repeats": "🔢 Repeats",
+        "atk_times": "{n} times",
+        "atk_action": "🎬 Action",
+        "atk_msg": "📝 Message",
+        "atk_vpn": "🕵️ VPN/Proxy",
+        "atk_isp": "🏢 ISP",
+        "atk_firewall": "Firewall",
+        "rep": {
+            "residential": "✅ Regular IP (not VPN/Proxy)",
+            "hosting": "⚠️ VPN/Proxy or hosting IP",
+            "mixed": "❔ Mixed/unclear",
+        },
+        "rep_off": "❔ Not checked (IPHub key not set)",
+        "rep_private": "🏠 Internal (private) address",
+        "rep_fail": "❔ IPHub did not answer",
+        "atk_more": "… and {n} more attack records (Nazar → Cybersecurity).",
+        "atk_levels": {
+            "critical": "critical only",
+            "high": "critical + high",
+            "all": "all",
+            "off": "off",
+        },
+        "atk_button": "⚔️ Attack alerts: {level}",
         "srv_title": "🖥 <b>Servers</b> (Prometheus, live)",
         "srv_counts": "Servers: <b>{n}</b> · healthy {ok} · warning {warn} · critical/down {bad}",
         "srv_problem": "🖥 {name}: {state}",
@@ -553,11 +667,18 @@ def settings_keyboard(link: dict) -> dict:
         "text": t["notify_on"] if link["notify"] else t["notify_off"],
         "callback_data": "n:off" if link["notify"] else "n:on",
     }
+    level = link.get("attacks", "high")
+    following = ATTACK_LEVELS[(ATTACK_LEVELS.index(level) + 1) % len(ATTACK_LEVELS)]
+    attacks = {
+        "text": t["atk_button"].format(level=t["atk_levels"][level]),
+        "callback_data": f"a:{following}",
+    }
     return {
         "inline_keyboard": [
             mode_row,
             lang_row,
             [notify],
+            [attacks],
             [
                 {"text": t["b_unlink"], "callback_data": "u:ask"},
                 {"text": t["b_back"], "callback_data": "v:menu"},
@@ -740,7 +861,7 @@ class Bot:
                 kind, _, value = (data or "").partition(":")
                 if kind == "v":
                     self.view(connection, link, value)
-                elif kind in ("m", "l", "n"):
+                elif kind in ("m", "l", "n", "a"):
                     self.change(connection, link, kind, value)
                 elif kind == "u":
                     self.unlink(connection, link, confirmed=value == "yes")
@@ -821,6 +942,7 @@ class Bot:
             "m": ("mode", MODES),
             "l": ("locale", LOCALES),
             "n": ("notify", ("on", "off")),
+            "a": ("attacks", ATTACK_LEVELS),
         }[kind]
         if value not in allowed:
             return
@@ -884,6 +1006,7 @@ class Bot:
                 )
                 connection.commit()
                 messages += server_changes(connection, link)
+                messages += attack_notices(connection, link)
                 for text in messages:
                     self.send(link["chat_id"], text)
 
@@ -931,6 +1054,158 @@ def server_changes(connection, link: dict) -> list[str]:
                     out.append(t["srv_recovered"].format(name=esc(server["name"])))
     except RedisError:
         return []
+    return out
+
+
+SEV_DOT = {
+    "critical": "🔴",
+    "high": "🟠",
+    "medium": "🟡",
+    "low": "🔵",
+    "information": "⚪",
+}
+LINE = "━━━━━━━━━━━━━━━━━━━━━"
+
+
+def render_attack(
+    event: dict, locale: str, target: str, rep: dict | None, rep_state: str
+) -> str:
+    """A FortiGate attack in the owner's layout. `rep_state`: ok | off | private | fail."""
+    t = T[locale]
+    dash = "—"
+
+    def v(value):
+        return esc(value) if value not in (None, "") else dash
+
+    lines = [
+        f"<b>{t['atk_title']}</b>",
+        LINE,
+        f"{t['atk_time']}: {v(event['time'])}",
+        f"{t['atk_kind']}: {v(event['kind'].upper())}",
+        f"{SEV_DOT.get(event['severity'], '⚪')} {t['atk_level']}: {v(event['severity'].upper())}",
+        LINE,
+        t["atk_net"],
+        f"  {t['atk_src']}: <code>{v(event['src_ip'])}</code>",
+        f"  {t['atk_country']}: {v(event['src_country'])}",
+        f"  {t['atk_sport']}: {v(event['src_port'])}",
+        f"  {t['atk_target']}: {v(target)}",
+        f"  {t['atk_dport']}: {v(event['dst_port'])}",
+        LINE,
+        t["atk_attack"],
+        f"  {t['atk_name']}: {v(event['attack'])}",
+        f"  {t['atk_service']}: {v(event['service'])}",
+        f"  {t['atk_proto']}: {v(event['proto'])}",
+        f"  {t['atk_repeats']}: {t['atk_times'].format(n=event['repeats']) if event['repeats'] else dash}",
+        f"  {t['atk_action']}: {v(event['action'])}",
+        f"  {t['atk_msg']}: {v(event['message'][:300])}",
+        f'  🔗 <a href="{html.escape(event["fortiguard"], quote=True)}">FortiGuard</a>',
+        LINE,
+        t["atk_vpn"],
+    ]
+    if rep_state == "ok" and rep:
+        lines += [
+            f"  {t['rep'][rep['kind']]}",
+            f"  {t['atk_isp']}: {v(rep['isp'])}",
+            f"  {t['atk_country']}: {v(rep['country'])}",
+        ]
+    else:
+        lines.append(f"  {t['rep_' + rep_state]}")
+    public = fortigate.public_ip(event["src_ip"])
+    if public:
+        lines.append(f'  🔗 <a href="https://iphub.info/?ip={public}">IPHub</a>')
+    return "\n".join(lines)
+
+
+def wanted(level: str, severity: str) -> bool:
+    if level == "off":
+        return False
+    if level == "critical":
+        return severity == "critical"
+    if level == "high":
+        return severity in ("critical", "high")
+    return True
+
+
+def target_name(
+    event: dict, sender: str | None, assets: dict[str, str], locale: str
+) -> str:
+    """Never an internal address: a known asset's name, else the firewall itself."""
+    dst = event.get("dst_ip")
+    if dst and dst in assets:
+        return assets[dst]
+    return event.get("device") or T[locale]["atk_firewall"]
+
+
+def attack_notices(connection, link: dict) -> list[str]:
+    """New FortiGate attack logs of the chat's organization since its cursor, as messages."""
+    level = link.get("attacks") or "high"
+    newest = connection.execute(
+        "SELECT coalesce(max(id), 0) FROM syslog_messages WHERE org_id = %s",
+        (link["org_id"],),
+    ).fetchone()[0]
+    cursor = link.get("syslog_cursor")
+    if cursor is None or level == "off":
+        connection.execute(
+            "UPDATE telegram_links SET syslog_cursor = %s WHERE account_id = %s",
+            (newest, link["account_id"]),
+        )
+        connection.commit()
+        return []
+    rows = connection.execute(
+        """SELECT id, host(sender), message FROM syslog_messages
+           WHERE org_id = %s AND id > %s AND id <= %s AND message LIKE ANY(%s)
+           ORDER BY id LIMIT 500""",
+        (link["org_id"], cursor, newest, list(fortigate.LIKE)),
+    ).fetchall()
+    last = rows[-1][0] if len(rows) == 500 else newest
+    connection.execute(
+        "UPDATE telegram_links SET syslog_cursor = %s WHERE account_id = %s",
+        (last, link["account_id"]),
+    )
+    connection.commit()
+    events = []
+    for _, sender, message in rows:
+        event = fortigate.attack(message)
+        if event and wanted(level, event["severity"]):
+            events.append((sender, event))
+    if not events:
+        return []
+    assets = dict(
+        connection.execute(
+            "SELECT host(address), name FROM assets WHERE org_id = %s",
+            (link["org_id"],),
+        ).fetchall()
+    )
+    out, skipped = [], 0
+    try:
+        with connect_redis() as client:
+            for sender, event in events:
+                key = f"nazar:tg-atk:{link['chat_id']}:{digest(event['src_ip'] + '|' + event['attack'])}"
+                if len(out) >= ATTACK_MESSAGES_PER_ROUND or not client.set(
+                    key, "1", nx=True, ex=ATTACK_REPEAT_SECONDS
+                ):
+                    skipped += 1
+                    continue
+                rep_state, rep = "private", None
+                if fortigate.public_ip(event["src_ip"]):
+                    if not os.getenv("IPHUB_API_KEY", "").strip():
+                        rep_state = "off"
+                    else:
+                        rep = fortigate.reputation(event["src_ip"])
+                        rep_state = "ok" if rep else "fail"
+                out.append(
+                    render_attack(
+                        event,
+                        link["locale"],
+                        target_name(event, sender, assets, link["locale"]),
+                        rep,
+                        rep_state,
+                    )
+                )
+    except RedisError:
+        return []
+    if skipped and len(out) >= ATTACK_MESSAGES_PER_ROUND:
+        out.append(T[link["locale"]]["atk_more"].format(n=skipped))
     return out
 
 

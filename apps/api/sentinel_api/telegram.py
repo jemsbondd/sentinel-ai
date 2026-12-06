@@ -195,6 +195,7 @@ def unlink(member: Member) -> None:
 # ---------- read side used by the bot ----------
 
 LINKED = """SELECT t.account_id, t.chat_id, t.mode, t.locale, t.notify, t.notified_until,
+                   t.attacks, t.syslog_cursor,
                    a.username, m.org_id, m.role
             FROM telegram_links t
             JOIN local_accounts a ON a.id = t.account_id
@@ -223,7 +224,7 @@ def bind_chat(
            VALUES (%s, %s, %s, %s)
            ON CONFLICT (account_id) DO UPDATE SET chat_id = EXCLUDED.chat_id,
              locale = EXCLUDED.locale, mode = EXCLUDED.mode, linked_at = now(),
-             notified_until = now()""",
+             notified_until = now(), syslog_cursor = NULL""",
         (account_id, chat_id, locale, mode),
     )
     return linked_chat(connection, chat_id)
