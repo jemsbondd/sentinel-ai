@@ -1,4 +1,6 @@
 import type { LogEvent } from "../logs-copy";
+import type { IncidentStats, VulnStats } from "../secops-copy";
+import type { Receiver, SyslogSource } from "../syslog-copy";
 import {
   isOk, load, loadAccess, loadAlerts, loadAssets, loadCollector, loadHistory, loadMonitoring, loadTopology,
   type Loaded, type Sample,
@@ -6,11 +8,14 @@ import {
 import { healthBand, healthScore, latencyStats, scheduleFreshness, summarizeAlerts, summarizeAssets } from "../metrics";
 
 export async function loadDashboard({ history = false, topology = false }: { history?: boolean; topology?: boolean } = {}) {
-  const [access, assets, monitoring, alerts, collector, graph, auth] = await Promise.all([
+  const [access, assets, monitoring, alerts, collector, graph, auth, syslog, incidents, vulns] = await Promise.all([
     loadAccess(), loadAssets(), loadMonitoring(), loadAlerts(), loadCollector(),
     topology ? loadTopology() : Promise.resolve(null),
     // Expert view: real sign-in events from the organization's activity log.
     topology ? load<{ events: LogEvent[] }>("/activity?category=auth&limit=8") : Promise.resolve(null),
+    topology ? load<{ sources: SyslogSource[]; receiver: Receiver }>("/syslog/sources") : Promise.resolve(null),
+    topology ? load<{ stats: IncidentStats }>("/incidents?limit=1") : Promise.resolve(null),
+    topology ? load<{ stats: VulnStats }>("/vulnerabilities?limit=1") : Promise.resolve(null),
   ]);
   const now = Date.now();
   const assetSummary = isOk(assets) ? summarizeAssets(assets.data) : null;
@@ -25,7 +30,7 @@ export async function loadDashboard({ history = false, topology = false }: { his
     pick.forEach((asset, index) => { histories[asset.id] = loaded[index]; });
   }
   return {
-    now, access, assets, monitoring, alerts, collector, graph, auth, histories,
+    now, access, assets, monitoring, alerts, collector, graph, auth, syslog, incidents, vulns, histories,
     assetSummary, alertSummary, score, band: healthBand(score),
     freshness: isOk(monitoring) ? scheduleFreshness(monitoring.data.schedule, now) : null,
     latency: latencyStats(monitored),

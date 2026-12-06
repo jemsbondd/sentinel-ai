@@ -2,11 +2,11 @@ import type { Locale } from "./messages";
 import type { NavId } from "./shell/nav";
 
 /** Modules that have a page but no implementation yet. Each is shown as an honest roadmap card, never as working software. */
-export const roadmapModules = ["dashboards", "syslog", "configs", "siem", "hunting", "pentest", "aiShield", "learning", "lab", "agents"] as const;
+export const roadmapModules = ["dashboards", "configs", "siem", "hunting", "pentest", "aiShield", "learning", "lab", "agents"] as const;
 export type RoadmapModule = (typeof roadmapModules)[number];
 
 /** URL segment of every module page; also used by navigation. */
-export const modulePaths: Record<RoadmapModule | "incidents" | "vulns" | "playbooks" | "mitre", string> = {
+export const modulePaths: Record<RoadmapModule | "incidents" | "vulns" | "playbooks" | "mitre" | "syslog", string> = {
   dashboards: "dashboards", syslog: "syslog", configs: "configs", siem: "siem", hunting: "hunting", pentest: "pentest",
   aiShield: "ai-shield", learning: "learning", lab: "lab", agents: "agents",
   incidents: "incidents", vulns: "vulnerabilities", playbooks: "playbooks", mitre: "mitre",
@@ -18,10 +18,9 @@ export const moduleBySegment = (segment: string): RoadmapModule | null =>
 /** Live modules a roadmap page links to, so the user can see what already exists. */
 export const related: Record<RoadmapModule, NavId[]> = {
   dashboards: ["overview", "monitoring", "logs"],
-  syslog: ["logs", "monitoring", "assets"],
   configs: ["assets", "logs"],
-  siem: ["logs", "incidents", "mitre"],
-  hunting: ["logs", "assets", "incidents"],
+  siem: ["syslog", "logs", "incidents", "mitre"],
+  hunting: ["syslog", "logs", "assets", "incidents"],
   pentest: ["scope", "vulns", "assets"],
   aiShield: ["knowledge", "aiModels", "logs"],
   learning: ["knowledge", "aiModels"],
@@ -38,12 +37,6 @@ const en: Record<RoadmapModule, Entry> = {
     needs: ["A saved-layout table per user and organization"],
     guard: ["Widgets read only data the signed-in role may see", "No widget may show invented numbers"],
   },
-  syslog: {
-    summary: "Receive syslog messages from routers, firewalls and servers and keep them searchable.",
-    will: ["UDP and TCP receiver on an unprivileged port, RFC 3164 and RFC 5424 parsing", "Map the sending IP to a known asset", "Retention limit and per-source rate limit"],
-    needs: ["A separate receiver service, so a message flood cannot slow the API", "A device configured to send syslog to Sentinel"],
-    guard: ["Only allowlisted source networks are accepted", "Messages are stored as data, never executed or rendered as HTML"],
-  },
   configs: {
     summary: "Keep a history of device configurations and see exactly what changed between two versions.",
     will: ["Upload or paste a configuration per asset", "Side-by-side difference between versions", "Passwords, keys and SNMP communities are masked before storage"],
@@ -53,7 +46,7 @@ const en: Record<RoadmapModule, Entry> = {
   siem: {
     summary: "Correlate events from syslog, the activity log and monitoring into alerts and incidents.",
     will: ["Deterministic correlation rules (count, sequence, threshold)", "Each rule mapped to MITRE ATT&CK techniques", "A matching rule opens an incident with the evidence attached"],
-    needs: ["The Syslog receiver", "A normalized event store with retention"],
+    needs: ["The Syslog receiver (available now)", "A normalized event store with retention"],
     guard: ["Rules only raise alerts; they never block traffic or change devices", "AI summaries are labelled as drafts"],
   },
   hunting: {
@@ -101,12 +94,6 @@ const uz: Record<RoadmapModule, Entry> = {
     needs: ["Foydalanuvchi va tashkilot uchun saqlangan panel jadvali"],
     guard: ["Vidjetlar faqat joriy rol ko‘rishi mumkin bo‘lgan ma’lumotni o‘qiydi", "Hech bir vidjet o‘ylab topilgan raqam ko‘rsatmaydi"],
   },
-  syslog: {
-    summary: "Router, firewall va serverlardan syslog xabarlarini qabul qilib, qidiriladigan holda saqlash.",
-    will: ["Imtiyozsiz portda UDP va TCP qabul qiluvchi, RFC 3164 va RFC 5424 tahlili", "Yuboruvchi IP manzilni ma’lum aktivga bog‘lash", "Saqlash muddati va har bir manba uchun tezlik chegarasi"],
-    needs: ["Alohida qabul qiluvchi xizmat — xabarlar oqimi API’ni sekinlashtirmasligi uchun", "Syslog’ni Sentinel’ga yuborishga sozlangan qurilma"],
-    guard: ["Faqat ruxsat etilgan manba tarmoqlari qabul qilinadi", "Xabarlar faqat ma’lumot sifatida saqlanadi, hech qachon bajarilmaydi yoki HTML sifatida chiqarilmaydi"],
-  },
   configs: {
     summary: "Qurilma konfiguratsiyalari tarixini saqlash va ikki versiya orasida nima o‘zgarganini aniq ko‘rish.",
     will: ["Har bir aktiv uchun konfiguratsiyani yuklash yoki joylash", "Versiyalar orasidagi farqni yonma-yon ko‘rish", "Parollar, kalitlar va SNMP community saqlashdan oldin yashiriladi"],
@@ -116,7 +103,7 @@ const uz: Record<RoadmapModule, Entry> = {
   siem: {
     summary: "Syslog, faoliyat logi va monitoring hodisalarini bog‘lab, alert va incidentlarga aylantirish.",
     will: ["Aniq korrelyatsiya qoidalari (soni, ketma-ketlik, chegara)", "Har bir qoida MITRE ATT&CK texnikalariga bog‘langan", "Mos kelgan qoida dalillari bilan incident ochadi"],
-    needs: ["Syslog qabul qiluvchi", "Saqlash muddati belgilangan, normallashtirilgan hodisalar ombori"],
+    needs: ["Syslog qabul qiluvchi (endi mavjud)", "Saqlash muddati belgilangan, normallashtirilgan hodisalar ombori"],
     guard: ["Qoidalar faqat alert chiqaradi; trafikni bloklamaydi va qurilmani o‘zgartirmaydi", "AI xulosalari qoralama deb belgilanadi"],
   },
   hunting: {

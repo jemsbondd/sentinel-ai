@@ -114,6 +114,47 @@ services:
       start_period: 20s
       retries: 3
 
+  # Syslog receiver: its own process so a message flood cannot slow the API. It accepts messages only from
+  # source networks registered in the web UI. The host port binds to 127.0.0.1 by default; set SYSLOG_BIND
+  # to a LAN address (and open the firewall) only when real devices should send to this host.
+  syslog:
+    restart: unless-stopped
+    networks: [data, ingest]
+    image: sentinel-api-local
+    pull_policy: never
+    command: [python, -m, sentinel_api.syslog_receiver]
+    environment:
+      WORKER_HEARTBEAT_FILE: /tmp/heartbeat
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-sentinel}
+      POSTGRES_USER: ${POSTGRES_USER:-sentinel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      SYSLOG_PORT: "5514"
+      SYSLOG_RETENTION_DAYS: ${SYSLOG_RETENTION_DAYS:-30}
+      SYSLOG_RATE_PER_SOURCE: ${SYSLOG_RATE_PER_SOURCE:-50}
+      SYSLOG_BURST_PER_SOURCE: ${SYSLOG_BURST_PER_SOURCE:-500}
+      SYSLOG_MAX_MESSAGES_PER_ORG: ${SYSLOG_MAX_MESSAGES_PER_ORG:-500000}
+    ports:
+      - "${SYSLOG_BIND:-127.0.0.1}:${SYSLOG_HOST_PORT:-5514}:5514/udp"
+      - "${SYSLOG_BIND:-127.0.0.1}:${SYSLOG_HOST_PORT:-5514}:5514/tcp"
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp:size=1m]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, sys, time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/heartbeat') < 30 else 1)"
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
   # Optional local model server: `--profile ollama`. No host port is published; only the API
   # shares its network. The network is not internal so `ollama pull` can download models.
   ollama:
@@ -161,6 +202,9 @@ networks:
   data:
     internal: true
   ai:
+  # Only the syslog receiver joins this network; it exists so the receiver's port can be published while
+  # the database network stays internal.
+  ingest:
 
 volumes:
   activity-logs:
