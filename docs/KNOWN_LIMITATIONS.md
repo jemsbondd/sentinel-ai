@@ -4,8 +4,10 @@ These are true for the current code. Each item is either planned or needs an own
 
 - **No real devices.** Discovery, topology, monitoring and the collector run on fixtures in the RFC 5737
   range. No packet leaves the host. Adding an asset stores a name and an IP; it does not connect to it.
-- **No vendor integrations.** FortiGate, Cisco, MikroTik, VMware, Proxmox, Windows, Linux agents and the
-  rest are not implemented.
+- **Vendor integrations are syslog-only.** Attack and device-health events from FortiGate, Palo Alto, Cisco,
+  Sophos, Suricata/Snort, CEF senders, MikroTik, Huawei, Juniper and generic devices are recognised from syslog
+  (docs/SIEM_AND_AI_AGENT.md). Nazar does not log in to devices: there are no API/SSH connectors, no config
+  backups and no automatic blocking. Blocks are proposed and a person applies them.
 - **AI answers are advisory.** The injection screen is heuristic, and the 4B development model can
   paraphrase loosely. Answers cite sources so a person can check them. Uploading documents does not train
   the model.

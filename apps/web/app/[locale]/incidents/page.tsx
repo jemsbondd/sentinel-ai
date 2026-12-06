@@ -110,7 +110,7 @@ export default async function Incidents({ params, searchParams }: {
             <tbody>{body.incidents.map((incident) => (
               <tr key={incident.id} className={`sev-row sev-${incident.severity} st-${incident.status}`}>
                 <td data-label="ID"><Link href={`/${locale}/incidents/${incident.id}`}><code>{incident.ref}</code></Link></td>
-                <td data-label={t.common.title}><Link href={`/${locale}/incidents/${incident.id}`}>{incident.title}</Link>
+                <td data-label={t.common.title}><Link href={`/${locale}/incidents/${incident.id}`}>{incident.title}</Link>{incident.origin === "agent" && <> <span className="chip kind-chip kind-live" title="Nazar AI agent">🤖 AI</span></>}
                   {!!incident.techniques.length && <span className="tech-list">{incident.techniques.map((tech) => <code key={tech}>{tech}</code>)}</span>}</td>
                 <td data-label={t.common.severity}><SeverityChip locale={locale} severity={incident.severity} /></td>
                 <td data-label={t.common.status}><span className={`chip status st-${incident.status}`}>{t.incidents.status[incident.status]}</span></td>

@@ -16,6 +16,7 @@ export type SecopsCode = (typeof codes)[number];
 export const isSecopsCode = (value: unknown): value is SecopsCode => typeof value === "string" && (codes as readonly string[]).includes(value);
 
 export type Incident = {
+  origin?: "manual" | "agent";
   id: string; ref: string; title: string; description: string; severity: Severity; status: IncidentStatus;
   asset_id: string | null; alert_id: string | null; asset_name: string | null; asset_address: string | null; techniques: string[];
   assignee: string | null; created_by: string | null; created_at: string; updated_at: string; resolved_at: string | null; closed_at: string | null;
