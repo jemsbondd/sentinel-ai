@@ -11,7 +11,7 @@ let browser;
 
 // Below 1024px the sidebar is an off-canvas drawer; open it like a user would before using a nav link.
 // Theme, and on narrow screens also mode, language and sign-out, live in the account menu of the top bar.
-const accountButton = (page) => page.getByRole("button", { name: /^(Account and display|Hisob va ko‘rinish):/ });
+const accountButton = (page) => page.getByRole("button", { name: /^(Account and display|Hisob va ko‘rinish|Учётная запись и вид):/ });
 async function viaMenu(page, locator) {
   if (!(await locator.isVisible())) await accountButton(page).click();
   return locator;
@@ -83,6 +83,15 @@ test("web login, localized session and logout", { skip: !password }, async () =>
     const session = (await page.context().cookies()).find((cookie) => cookie.name === "sentinel_session");
     assert.equal(session?.httpOnly, true);
     assert.equal(session?.sameSite, "Lax");
+
+    // Russian is a full third locale: the language link, <html lang>, headings and the account menu.
+    await (await viaMenu(page, page.getByRole("link", { name: "Русский" }))).click();
+    await page.waitForURL(/\/ru$/);
+    assert.equal(await page.locator("html").getAttribute("lang"), "ru");
+    await page.getByRole("heading", { level: 1, name: "Обзор инфраструктуры" }).waitFor();
+    await accountButton(page).click();
+    assert.ok(await page.getByRole("button", { name: "Выйти" }).isVisible());
+    await page.keyboard.press("Escape");
 
     await (await viaMenu(page, page.getByRole("link", { name: "O‘zbekcha" }))).click();
     await accountButton(page).click();

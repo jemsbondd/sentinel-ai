@@ -53,7 +53,7 @@ async function session(username, viewport = { width: 1440, height: 900 }, colorS
 }
 
 // Theme, and on narrow screens also mode, language and sign-out, live in the account menu of the top bar.
-const accountButton = (page) => page.getByRole("button", { name: /^(Account and display|Hisob va ko‘rinish):/ });
+const accountButton = (page) => page.getByRole("button", { name: /^(Account and display|Hisob va ko‘rinish|Учётная запись и вид):/ });
 async function viaMenu(page, locator) {
   if (!(await locator.isVisible())) await accountButton(page).click();
   return locator;
@@ -256,7 +256,7 @@ test("the experience mode assigned with the credentials opens at sign-in and is 
     await page.getByRole("button", { name: "Sign in" }).click();
     await page.getByRole("heading", { level: 1, name: titles.easy }).waitFor();
     assert.equal((await context.cookies()).find((c) => c.name === "sentinel_mode")?.value, "easy");
-    assert.equal(await accountButton(page).locator(".mode-chip").textContent(), "Easy", "mode shown on the account button");
+    assert.equal(await accountButton(page).locator(".mode-chip").getAttribute("title"), "Easy", "mode shown on the account button");
 
     // Switching in this browser is the person's own choice and survives a reload.
     await pickMode(page, "expert");

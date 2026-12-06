@@ -67,7 +67,8 @@ export function Kpi({ label, value, hint, tone = "neutral", kind = "live" }: {
   return (
     <div className={`kpi tone-${tone} kind-${kind}`}>
       <dt>{label}</dt>
-      <dd><span className="kpi-value">{value}</span>{hint && <span className="kpi-hint">{hint}</span>}</dd>
+      {/* Words ("Disabled", "Выключено") get a smaller face than numbers so long translations never overflow the tile. */}
+      <dd><span className={typeof value === "string" && /\p{L}{4,}/u.test(value) ? "kpi-value kpi-word" : "kpi-value"}>{value}</span>{hint && <span className="kpi-hint">{hint}</span>}</dd>
     </div>
   );
 }

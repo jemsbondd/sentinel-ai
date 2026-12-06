@@ -1,6 +1,6 @@
 # Sentinel AI
 
-Sentinel AI infratuzilma monitoringi uchun mahalliy ishlaydigan platforma. Sprint 1 tarkibiga FastAPI, Next.js, PostgreSQL va Redis kiradi. Dashboard o‘zbek va ingliz tillarida namuna ma’lumotlarini ko‘rsatadi.
+Sentinel AI infratuzilma monitoringi uchun mahalliy ishlaydigan platforma. Sprint 1 tarkibiga FastAPI, Next.js, PostgreSQL va Redis kiradi. Interfeys uch tilda ishlaydi: o‘zbek, rus va ingliz.
 
 ## Mahalliy ishga tushirish
 
@@ -15,7 +15,7 @@ docker compose --env-file .env -f infra/docker/compose.yaml up --build --wait
 
 | Manzil | Vazifasi |
 | --- | --- |
-| http://127.0.0.1:3000 | O‘zbekcha demo dashboard. Inglizcha versiya uchun `/en` ni oching. |
+| http://127.0.0.1:3000 | O‘zbekcha demo dashboard. Ruscha versiya uchun `/ru`, inglizcha uchun `/en` ni oching. |
 | http://127.0.0.1:3000/health | Web jarayoni holati |
 | http://127.0.0.1:8000/health | API jarayoni holati |
 | http://127.0.0.1:8000/health/ready | PostgreSQL va Redis tayyorligi. Bog‘liqlik ishlamasa, HTTP 503 qaytadi. |

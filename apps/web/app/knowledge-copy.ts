@@ -118,6 +118,62 @@ const uz: typeof en = {
   audit: { title: "Audit tarixi", empty: "Hali faollik yo‘q.", actions: { upload: "Yuklash", delete: "O‘chirish", reindex: "Qayta indekslash", ask: "Savol", settings: "Model sozlamalari" } },
 };
 
+const ru: typeof en = {
+  title: "Центр знаний AI",
+  intro: "Загружайте справочные документы и задавайте вопросы, ответы на которые даются только по ним, со ссылками.",
+  noRetrain: "Загрузка документов не обучает и не меняет языковую модель. Документы индексируются для поиска и цитируются как доказательства.",
+  untrusted: "Документы считаются недоверенными данными. Текст, похожий на инструкции для AI, не передаётся модели и помечается.",
+  provider: {
+    ollama: "Локальная модель (Ollama)", mock: "Mock-провайдер: модель не вызывается", disabled: "AI выключен: только поиск по словам",
+    offline: "Сервер модели недоступен: только поиск по словам",
+  },
+  category: "Категория", categories: {
+    penetration_testing: "Тестирование на проникновение", network_engineering: "Сетевая инженерия", system_administration: "Системное администрирование",
+    cyber_defense: "Киберзащита", digital_forensics: "Цифровая криминалистика", ai_security: "Безопасность AI", devsecops: "DevSecOps",
+    programming: "Программирование", vendor_documentation: "Документация вендоров", vulnerability_intelligence: "Данные об уязвимостях",
+    security_standards: "Стандарты безопасности",
+  },
+  all: "Все категории",
+  ask: {
+    title: "Спросить базу знаний", question: "Вопрос", placeholder: "Например: как проверять входящие правила межсетевого экрана?",
+    submit: "Спросить", pending: "Поиск и подготовка ответа…", answer: "Ответ по найденным знаниям", assumptions: "Допущения",
+    recommendations: "Рекомендации", verified: "Подтверждённые факты",
+    verifiedNone: "Нет. Ответы здесь основаны на загруженных документах, а не на проверках вашей инфраструктуры.",
+    sources: "Источники", page: "стр.", similarity: "сходство", coverage: "совпадение терминов", withheld: "Скрыто фрагментов как возможный prompt injection: {n}.",
+    confidence: "Уверенность", levels: { high: "Высокая", medium: "Средняя", low: "Низкая", none: "Нет" },
+    insufficient: "В документах недостаточно данных для ответа. Модели ничего не отправлялось.",
+    unavailable: "Модель недоступна, поэтому ответ не сформирован. Подходящие фрагменты перечислены ниже.",
+    ungrounded: "Ответ не ссылается ни на один источник. Считайте его непроверенным.",
+    limited: "Слишком много вопросов от вашей организации. Подождите минуту и повторите.",
+    error: "Не удалось обработать вопрос.",
+    warnings: {
+      flagged_sources_withheld: "Часть фрагментов скрыта как возможный prompt injection.",
+      invalid_citation_removed: "Модель сослалась на несуществующий источник; ссылка удалена.",
+      answer_without_citations: "У ответа нет корректных ссылок.",
+      unstructured_output: "Модель не вернула структурированный ответ.",
+      mock_provider: "Mock-провайдер: это заглушка, а не ответ языковой модели.",
+    },
+    model: "Модель", retrieval: { hybrid: "Гибридный поиск (слова + векторы)", keyword: "Поиск по словам" },
+  },
+  upload: {
+    title: "Загрузить документ", file: "Файл (PDF или TXT, до 10 МБ)", docTitle: "Название (необязательно)", submit: "Загрузить и проиндексировать",
+    pending: "Загрузка…", viewer: "Загружать и удалять документы могут только администраторы.",
+  },
+  results: {
+    uploaded: "Документ сохранён. Индексация продолжается в фоне.", deleted: "Документ и его индексные записи удалены.",
+    reindex: "Переиндексация запущена.", duplicate: "Точно такой файл уже есть в базе знаний.",
+    too_large: "Файл больше 10 МБ.", unsupported: "Принимаются только PDF и TXT, содержимое которых соответствует расширению.",
+    unparseable: "Не удалось извлечь читаемый текст. Зашифрованные, отсканированные и повреждённые файлы пока не поддерживаются.",
+    error: "Запрос не выполнен.",
+  },
+  docs: {
+    title: "Документы", empty: "Документов пока нет.", search: "Фильтр по названию", filter: "Фильтр", name: "Название", status: "Статус",
+    chunks: "Фрагменты", flagged: "Помечено", pages: "Страниц", size: "Размер", uploaded: "Загружен (UTC)", delete: "Удалить",
+    confirm: "Удалить навсегда", states: { processing: "Индексация", indexed: "Проиндексирован", keyword_only: "Только по словам" },
+  },
+  audit: { title: "История аудита", empty: "Действий пока нет.", actions: { upload: "Загрузка", delete: "Удаление", reindex: "Переиндексация", ask: "Вопрос", settings: "Настройки модели" } },
+};
+
 const modelsEn = {
   title: "AI Model Manager",
   intro: "Connection, health and model selection for the local AI provider. The platform keeps working when AI is offline.",
@@ -160,5 +216,26 @@ const modelsUz: typeof modelsEn = {
   results: { saved: "Model tanlovi saqlandi.", reindex: "Qayta indekslash boshlandi.", error: "O‘zgarish rad etildi. Ikkala model o‘rnatilgani va o‘z vazifasini qo‘llashini tekshiring." },
 };
 
-export const knowledgeCopy: Record<Locale, typeof en> = { en, uz };
-export const modelsCopy: Record<Locale, typeof modelsEn> = { en: modelsEn, uz: modelsUz };
+const modelsRu: typeof modelsEn = {
+  title: "Управление моделями AI",
+  intro: "Подключение, состояние и выбор моделей локального AI-провайдера. Платформа продолжает работать, когда AI недоступен.",
+  provider: "Провайдер", reachable: "Доступен", unreachable: "Недоступен", disabled: "Выключен", version: "Версия",
+  providers: { ollama: "Ollama (локально)", mock: "Mock (без модели)", disabled: "Выключен" },
+  external: "Внешний AI API", externalNote: "Недоступно. Внешним провайдерам нужны согласие организации и маскирование данных, которые пока не реализованы.",
+  checks: { title: "Настроенные модели", chat: "Модель чата", embedding: "Модель эмбеддингов",
+    states: { ready: "Готова", missing: "Не установлена", incompatible: "Не та возможность", unreachable: "Сервер недоступен", disabled: "AI выключен" } },
+  installed: "Установленные модели", empty: "Сервер не сообщил ни одной модели.", name: "Название", family: "Семейство", params: "Параметры",
+  quant: "Квантизация", size: "Размер", loaded: "Загружена", gpu: "Выгрузка на GPU", cpu: "Только CPU", no: "Нет",
+  select: { title: "Выбор моделей", chat: "Модель чата", embedding: "Модель эмбеддингов", save: "Сохранить выбор", pending: "Сохранение…",
+    note: "Смена модели эмбеддингов требует переиндексации документов для векторного поиска. Поиск по словам продолжит работать.",
+    unavailable: "Для выбора моделей нужен доступный сервер Ollama.", viewer: "Менять модели могут только администраторы." },
+  limits: { title: "Ограничения", timeout: "Тайм-аут инференса", concurrency: "Одновременные запросы", context: "Контекстное окно", answer: "Максимальная длина ответа", tokens: "токенов", s: "с" },
+  usage: { title: "Использование за 24 часа", empty: "AI-запросов пока не было.", operation: "Операция", requests: "Запросы", errors: "Ошибки",
+    prompt: "Входные токены", completion: "Выходные токены", latency: "Средняя задержка", ops: { chat: "Ответ", embed: "Эмбеддинг" } },
+  reindex: { label: "У {n} фрагментов нет эмбеддинга от выбранной модели.", submit: "Переиндексировать", pending: "Запуск…" },
+  setup: { title: "Локальная установка", body: "Запустите необязательный сервис Ollama и загрузите модели для разработки. API обращается к нему по частной сети Docker; порт наружу не публикуется." },
+  results: { saved: "Выбор моделей сохранён.", reindex: "Переиндексация запущена.", error: "Изменение отклонено. Проверьте, что обе модели установлены и подходят для своей роли." },
+};
+
+export const knowledgeCopy: Record<Locale, typeof en> = { en, uz, ru };
+export const modelsCopy: Record<Locale, typeof modelsEn> = { en: modelsEn, uz: modelsUz, ru: modelsRu };

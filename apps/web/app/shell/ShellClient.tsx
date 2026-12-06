@@ -275,7 +275,7 @@ function AccountMenu({ locale, mode, theme, account, role, signOut, onMode, onTh
         aria-label={`${t.shell.account}: ${account.username}`}>
         <span className="avatar" aria-hidden="true">{account.username.slice(0, 1).toUpperCase()}</span>
         <span className="username">{account.username}</span>
-        <span className="chip mode-chip">{t.modes[mode].name}</span>
+        <span className="chip mode-chip" title={t.modes[mode].name}>{t.modes[mode].short}</span>
         {role && <span className={`chip role ${role}`} title={t.shell.roleNote}>{t.shell.roles[role]}</span>}
         <Icon name="down" size={14} />
       </button>
