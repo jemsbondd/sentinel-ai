@@ -10,17 +10,18 @@ const text = (value: FormDataEntryValue | null) => String(value ?? "").trim();
 
 async function done(locale: Locale, response: Response | null, success: string) {
   const back = `/${locale}/syslog`;
-  if (response?.ok) redirect(`${back}?result=${success}`);
+  const tab = "tab=sources&";
+  if (response?.ok) redirect(`${back}?${tab}result=${success}`);
   let code = "error";
   try {
     const detail = (await response?.json())?.detail;
     if (isSyslogCode(detail?.code)) code = detail.code;
   } catch { /* keep the generic error */ }
-  redirect(`${back}?result=${code}`);
+  redirect(`${back}?${tab}result=${code}`);
 }
 
 async function guard(locale: Locale) {
-  if (!(await requestOrigin())) redirect(`/${locale}/syslog?result=error`);
+  if (!(await requestOrigin())) redirect(`/${locale}/syslog?tab=sources&result=error`);
 }
 
 export async function createSource(locale: Locale, form: FormData) {
@@ -35,7 +36,7 @@ export async function createSource(locale: Locale, form: FormData) {
 
 export async function setSourceEnabled(locale: Locale, id: string, enabled: boolean) {
   await guard(locale);
-  if (!UUID.test(id)) redirect(`/${locale}/syslog?result=error`);
+  if (!UUID.test(id)) redirect(`/${locale}/syslog?tab=sources&result=error`);
   await done(locale, await inventoryRequest(`/syslog/sources/${id}`, {
     method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled }),
   }), enabled ? "enabled" : "disabled");
@@ -43,6 +44,6 @@ export async function setSourceEnabled(locale: Locale, id: string, enabled: bool
 
 export async function deleteSource(locale: Locale, id: string) {
   await guard(locale);
-  if (!UUID.test(id)) redirect(`/${locale}/syslog?result=error`);
+  if (!UUID.test(id)) redirect(`/${locale}/syslog?tab=sources&result=error`);
   await done(locale, await inventoryRequest(`/syslog/sources/${id}`, { method: "DELETE" }), "deleted");
 }

@@ -5,7 +5,8 @@ import { isLocale } from "../../messages";
 import { formatDuration } from "../../metrics";
 import { createIncident } from "../../secops-actions";
 import { incidentStatuses, resultOf, secopsCopy, severities, type Incident, type IncidentStats } from "../../secops-copy";
-import { formatWhen, Kpis, Result, SeverityChip } from "../../secops-ui";
+import { AutoFilter } from "../../page-tools";
+import { CreatePanel, formatWhen, Kpis, Result, SeverityChip } from "../../secops-ui";
 import { currentSession, inventoryRequest } from "../../session";
 import { AppShell } from "../../shell/AppShell";
 import { Submit } from "../../submit";
@@ -51,6 +52,7 @@ export default async function Incidents({ params, searchParams }: {
       <div className="inventory secops">
         <header className="page-head">
           <div><h1>{t.incidents.title}</h1><p className="muted">{t.incidents.intro}</p></div>
+          <div className="page-actions">{admin ? <Link className="btn primary" href={`/${locale}/incidents?new=1#new`}>+ {t.incidents.create}</Link> : body && <p className="readonly-note">{t.common.viewer}</p>}</div>
         </header>
         <Result locale={locale} code={resultOf(search.result)} />
         {!body && <p className="error" role="alert">{t.results.error}</p>}
@@ -63,45 +65,8 @@ export default async function Incidents({ params, searchParams }: {
           { label: t.incidents.kpi.mttr, value: body.stats.mttr_seconds === null ? t.common.none : formatDuration(body.stats.mttr_seconds * 1000, units) },
         ]} />}
 
-        <section className="panel inventory-panel" aria-labelledby="list-title">
-          <h2 id="list-title">{t.incidents.title}</h2>
-          <form className="inventory-form filter-row" method="get">
-            <label>{t.common.status}<select name="status" defaultValue={status ?? ""}>
-              <option value="">{t.common.all}</option>
-              {incidentStatuses.map((s) => <option key={s} value={s}>{t.incidents.status[s]}</option>)}
-            </select></label>
-            <label>{t.common.severity}<select name="severity" defaultValue={severity ?? ""}>
-              <option value="">{t.common.all}</option>
-              {severities.map((s) => <option key={s} value={s}>{t.severity[s]}</option>)}
-            </select></label>
-            <label className="log-check inline"><input type="checkbox" name="active" value="1" defaultChecked={active} />{t.common.activeOnly}</label>
-            <button className="btn">{t.common.filter}</button>
-          </form>
-          {body && !body.incidents.length && <p className="muted">{t.incidents.empty}</p>}
-          {!!body?.incidents.length && <div className="table-wrap"><table className="sec-table">
-            <thead><tr>
-              <th scope="col">ID</th><th scope="col">{t.common.title}</th><th scope="col">{t.common.severity}</th>
-              <th scope="col">{t.common.status}</th><th scope="col">{t.common.asset}</th><th scope="col">{t.incidents.assignee}</th>
-              <th scope="col">{t.common.created}</th>
-            </tr></thead>
-            <tbody>{body.incidents.map((incident) => (
-              <tr key={incident.id} className={`sev-row sev-${incident.severity} st-${incident.status}`}>
-                <td><Link href={`/${locale}/incidents/${incident.id}`}><code>{incident.ref}</code></Link></td>
-                <td><Link href={`/${locale}/incidents/${incident.id}`}>{incident.title}</Link>
-                  {!!incident.techniques.length && <span className="tech-list">{incident.techniques.map((tech) => <code key={tech}>{tech}</code>)}</span>}</td>
-                <td><SeverityChip locale={locale} severity={incident.severity} /></td>
-                <td><span className={`chip status st-${incident.status}`}>{t.incidents.status[incident.status]}</span></td>
-                <td>{incident.asset_name ?? t.common.none}</td>
-                <td>{incident.assignee ?? t.incidents.unassigned}</td>
-                <td><time dateTime={incident.created_at}>{when(incident.created_at)}</time></td>
-              </tr>
-            ))}</tbody>
-          </table></div>}
-        </section>
-
-        <section className="panel inventory-panel" aria-labelledby="create-title" id="new">
-          <h2 id="create-title">{alert ? t.incidents.createFromAlert : t.incidents.create}</h2>
-          {!admin ? <p className="muted">{t.common.viewer}</p> :
+        {admin && <CreatePanel title={alert ? t.incidents.createFromAlert : t.incidents.create}
+          open={Boolean(alert) || search.new === "1" || (body !== null && !body.incidents.length) || (resultOf(search.result) ?? "saved") !== "saved"}>
             <form className="inventory-form scope-form" action={createIncident.bind(null, locale)}>
               {alert && <p className="banner" role="note"><strong>{t.incidents.alertLinked}</strong>{alert.device_name} · {when(alert.opened_at)}</p>}
               {alert && <input type="hidden" name="alert_id" value={alert.id} />}
@@ -118,8 +83,45 @@ export default async function Incidents({ params, searchParams }: {
               <label className="wide">{t.common.techniques}<input name="techniques" maxLength={200} placeholder="T1566, T1078" />
                 <small className="muted">{t.common.techniquesHint} · <Link href={`/${locale}/mitre`}>MITRE ATT&CK</Link></small></label>
               <Submit label={t.incidents.create} pending={t.common.saving} />
-            </form>}
+            </form>
+        </CreatePanel>}
+
+        <section className="panel inventory-panel" aria-labelledby="list-title">
+          <h2 id="list-title">{t.incidents.title}</h2>
+          <AutoFilter>
+            <label>{t.common.status}<select name="status" defaultValue={status ?? ""}>
+              <option value="">{t.common.all}</option>
+              {incidentStatuses.map((s) => <option key={s} value={s}>{t.incidents.status[s]}</option>)}
+            </select></label>
+            <label>{t.common.severity}<select name="severity" defaultValue={severity ?? ""}>
+              <option value="">{t.common.all}</option>
+              {severities.map((s) => <option key={s} value={s}>{t.severity[s]}</option>)}
+            </select></label>
+            <label className="log-check inline"><input type="checkbox" name="active" value="1" defaultChecked={active} />{t.common.activeOnly}</label>
+            <button className="btn filter-submit">{t.common.filter}</button>
+          </AutoFilter>
+          {body && !body.incidents.length && <p className="muted">{t.incidents.empty}</p>}
+          {!!body?.incidents.length && <div className="table-wrap"><table className="sec-table stack-mobile">
+            <thead><tr>
+              <th scope="col">ID</th><th scope="col">{t.common.title}</th><th scope="col">{t.common.severity}</th>
+              <th scope="col">{t.common.status}</th><th scope="col">{t.common.asset}</th><th scope="col">{t.incidents.assignee}</th>
+              <th scope="col">{t.common.created}</th>
+            </tr></thead>
+            <tbody>{body.incidents.map((incident) => (
+              <tr key={incident.id} className={`sev-row sev-${incident.severity} st-${incident.status}`}>
+                <td data-label="ID"><Link href={`/${locale}/incidents/${incident.id}`}><code>{incident.ref}</code></Link></td>
+                <td data-label={t.common.title}><Link href={`/${locale}/incidents/${incident.id}`}>{incident.title}</Link>
+                  {!!incident.techniques.length && <span className="tech-list">{incident.techniques.map((tech) => <code key={tech}>{tech}</code>)}</span>}</td>
+                <td data-label={t.common.severity}><SeverityChip locale={locale} severity={incident.severity} /></td>
+                <td data-label={t.common.status}><span className={`chip status st-${incident.status}`}>{t.incidents.status[incident.status]}</span></td>
+                <td data-label={t.common.asset}>{incident.asset_name ?? t.common.none}</td>
+                <td data-label={t.incidents.assignee}>{incident.assignee ?? t.incidents.unassigned}</td>
+                <td data-label={t.common.created}><time dateTime={incident.created_at}>{when(incident.created_at)}</time></td>
+              </tr>
+            ))}</tbody>
+          </table></div>}
         </section>
+
       </div>
     </AppShell>
   );

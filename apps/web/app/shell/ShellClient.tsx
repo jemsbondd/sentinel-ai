@@ -209,31 +209,19 @@ export function ShellClient(props: ShellProps) {
       {drawer && <button className="scrim" type="button" aria-label={t.shell.closeMenu} onClick={() => setDrawer(false)} />}
 
       <div className="workspace">
-        <header className="topbar" role="banner">
+        <header className={`topbar ${account?.username ? "" : "signed-out"}`} role="banner">
           <button className="icon-btn only-mobile" type="button" onClick={() => setDrawer(true)} aria-label={t.shell.openMenu}><Icon name="menu" /></button>
           <button className="search-trigger" type="button" onClick={() => setPalette(true)} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
             <Icon name="search" size={16} /><span className="search-text">{t.shell.search}</span><kbd>Ctrl K</kbd>
           </button>
           <div className="topbar-spacer" />
           <div className="prefs">
-            <div className="segmented" role="radiogroup" aria-label={t.shell.mode}>
-              {modes.map((value) => (
-                <button key={value} type="button" role="radio" aria-checked={mode === value} title={t.modes[value].hint} onClick={() => chooseMode(value)}>
-                  {t.modes[value].name}
-                </button>
-              ))}
-            </div>
-            <label className="select-inline">
-              <span className="sr-only">{t.shell.theme}</span>
-              <select value={theme} onChange={(event) => chooseTheme(event.target.value as Theme)} aria-label={t.shell.theme}>
-                {themes.map((value) => <option key={value} value={value}>{t.themes[value]}</option>)}
-              </select>
-            </label>
-            <LanguageSwitch locale={locale} path={pathname.replace(/^\/[a-z]{2}(?=\/|$)/, "")} />
+            <ModeSwitch locale={locale} mode={mode} onMode={chooseMode} />
+            {!account?.username && <LanguageSwitch locale={locale} path={pathname.replace(/^\/[a-z]{2}(?=\/|$)/, "")} />}
           </div>
           <div className="topbar-actions">
             <span className={`health ${health.api}`} role="status" title={health.detail}>
-              <i aria-hidden="true" />{t.shell.health[health.api]}
+              <i aria-hidden="true" /><span className="health-text">{t.shell.health[health.api]}</span>
             </span>
             <NotificationCenter locale={locale} items={notifications} count={notificationCount} />
             <button className={`icon-btn ${copilot ? "on" : ""}`} type="button" aria-pressed={copilot} onClick={toggleCopilot}
@@ -242,15 +230,8 @@ export function ShellClient(props: ShellProps) {
               <button className="icon-btn hide-small" type="button" aria-pressed={fullscreen} onClick={toggleFullscreen}
                 aria-label={t.shell.fullscreen} title={t.shell.fullscreen}><Icon name="maximize" /></button>
             )}
-            {account?.username ? (
-              <form action={props.signOut} className="account">
-                {role && <span className={`chip role ${role}`} title={t.shell.roleNote}>{t.shell.roles[role]}</span>}
-                <span className="username">{account.username}</span>
-                <Submit label={t.shell.signOut} pending={t.shell.pending} className="btn" />
-              </form>
-            ) : (
-              <Link className="btn primary" href={`/${locale}/sign-in`}>{t.shell.signIn}</Link>
-            )}
+            <AccountMenu locale={locale} mode={mode} theme={theme} account={account} role={role} signOut={props.signOut}
+              onMode={chooseMode} onTheme={chooseTheme} path={pathname.replace(/^\/[a-z]{2}(?=\/|$)/, "")} />
           </div>
         </header>
         <div className="workspace-body">
@@ -260,6 +241,59 @@ export function ShellClient(props: ShellProps) {
       </div>
       {palette && <CommandPalette locale={locale} mode={mode} theme={theme} items={items} onClose={() => setPalette(false)}
         onMode={chooseMode} onTheme={chooseTheme} onCopilot={() => { if (!copilot) toggleCopilot(); }} onFullscreen={canFullscreen ? toggleFullscreen : undefined} />}
+    </div>
+  );
+}
+
+function ModeSwitch({ locale, mode, onMode }: { locale: Locale; mode: Mode; onMode: (value: Mode) => void }) {
+  const t = copy[locale];
+  return (
+    <div className="segmented" role="radiogroup" aria-label={t.shell.mode}>
+      {modes.map((value) => (
+        <button key={value} type="button" role="radio" aria-checked={mode === value} title={t.modes[value].hint} onClick={() => onMode(value)}>
+          {t.modes[value].name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** One menu for everything about the person and the display: theme always, and on small screens also mode,
+ * language and sign-out, so the top bar stays a single row on every screen. */
+function AccountMenu({ locale, mode, theme, account, role, signOut, onMode, onTheme, path }: {
+  locale: Locale; mode: Mode; theme: Theme; account: ShellProps["account"]; role: ShellProps["role"];
+  signOut: ShellProps["signOut"]; onMode: (value: Mode) => void; onTheme: (value: Theme) => void; path: string;
+}) {
+  const t = copy[locale];
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const ref = useOutsideClose(open, close);
+  if (!account?.username) return <Link className="btn primary" href={`/${locale}/sign-in`}>{t.shell.signIn}</Link>;
+  return (
+    <div className="popover-host account-host" ref={ref}>
+      <button className="account-btn" type="button" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((value) => !value)}
+        aria-label={`${t.shell.account}: ${account.username}`}>
+        <span className="avatar" aria-hidden="true">{account.username.slice(0, 1).toUpperCase()}</span>
+        <span className="username">{account.username}</span>
+        {role && <span className={`chip role ${role}`} title={t.shell.roleNote}>{t.shell.roles[role]}</span>}
+        <Icon name="down" size={14} />
+      </button>
+      {open && (
+        <div className="popover account-menu" role="dialog" aria-label={t.shell.account}>
+          <p className="popover-title">{account.username}{role && <span className="muted small"> · {t.shell.roles[role]}</span>}</p>
+          <p className="muted small">{t.shell.roleNote}</p>
+          <div className="menu-row only-small"><span>{t.shell.mode}</span><ModeSwitch locale={locale} mode={mode} onMode={onMode} /></div>
+          <div className="menu-row"><span>{t.shell.language}</span><LanguageSwitch locale={locale} path={path} /></div>
+          <label className="menu-row"><span>{t.shell.theme}</span>
+            <select value={theme} onChange={(event) => onTheme(event.target.value as Theme)}>
+              {themes.map((value) => <option key={value} value={value}>{t.themes[value]}</option>)}
+            </select>
+          </label>
+          <form action={signOut} className="menu-signout">
+            <Submit label={t.shell.signOut} pending={t.shell.pending} className="btn" />
+          </form>
+        </div>
+      )}
     </div>
   );
 }

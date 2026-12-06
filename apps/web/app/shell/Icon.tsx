@@ -13,6 +13,7 @@ const paths = {
   star: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3z",
   left: "M15 5l-7 7 7 7",
   right: "M9 5l7 7-7 7",
+  down: "M6 9l6 6 6-6",
   grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   file: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6",
   terminal: "M4 5h16v14H4zM8 10l3 2-3 2M13 15h4",

@@ -3,7 +3,9 @@ import type { Asset } from "../../api";
 import { isLocale } from "../../messages";
 import { changeVulnerabilityStatus, createVulnerability } from "../../secops-actions";
 import { resultOf, secopsCopy, severities, vulnStatuses, type Vulnerability, type VulnStats } from "../../secops-copy";
-import { formatWhen, Kpis, Result, SeverityChip } from "../../secops-ui";
+import Link from "next/link";
+import { AutoFilter } from "../../page-tools";
+import { CreatePanel, formatWhen, Kpis, Result, SeverityChip } from "../../secops-ui";
 import { currentSession, inventoryRequest } from "../../session";
 import { AppShell } from "../../shell/AppShell";
 import { Submit } from "../../submit";
@@ -54,6 +56,7 @@ export default async function Vulnerabilities({ params, searchParams }: {
       <div className="inventory secops">
         <header className="page-head">
           <div><h1>{v.title}</h1><p className="muted">{v.intro}</p></div>
+          <div className="page-actions">{admin ? <Link className="btn primary" href={`/${locale}/vulnerabilities?new=1#new`}>+ {v.create}</Link> : body && <p className="readonly-note">{t.common.viewer}</p>}</div>
         </header>
         <Result locale={locale} code={resultOf(search.result)} />
         {!body && <p className="error" role="alert">{t.results.error}</p>}
@@ -69,9 +72,32 @@ export default async function Vulnerabilities({ params, searchParams }: {
           {severities.map((s) => body.stats[s] > 0 && <span key={s} className={`sev-${s}`} style={{ flexGrow: body.stats[s] }} title={`${t.severity[s]}: ${body.stats[s]}`}>{body.stats[s]}</span>)}
         </div>}
 
+        {admin && <CreatePanel title={v.create}
+          open={search.new === "1" || (body !== null && !body.vulnerabilities.length) || !["saved", "duplicate", null].includes(resultOf(search.result))}>
+            <p className="muted"><small>{sla}</small></p>
+            <form className="inventory-form scope-form" action={createVulnerability.bind(null, locale)}>
+              <label className="wide">{t.common.title}<input name="title" required minLength={3} maxLength={200} /></label>
+              <label>{t.common.severity}<select name="severity" defaultValue="">
+                <option value="">{t.common.none}</option>
+                {severities.map((s) => <option key={s} value={s}>{t.severity[s]}</option>)}
+              </select></label>
+              <label>{v.cvss}<input type="number" name="cvss" min={0.1} max={10} step={0.1} /></label>
+              <label>{t.common.asset}<select name="asset_id" defaultValue="">
+                <option value="">{t.common.noAsset}</option>
+                {assets.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.address})</option>)}
+              </select></label>
+              <label>{v.cve}<input name="cve" maxLength={300} placeholder="CVE-2024-3094" /></label>
+              <label>{v.cwe}<input name="cwe" maxLength={12} placeholder="CWE-79" /></label>
+              <label className="wide">{v.vector}<input name="cvss_vector" maxLength={200} placeholder="CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" /></label>
+              <label className="wide">{t.common.description}<textarea name="description" rows={2} maxLength={4000} /></label>
+              <label className="wide">{v.remediation}<textarea name="remediation" rows={2} maxLength={4000} /></label>
+              <Submit label={v.create} pending={t.common.saving} />
+            </form>
+        </CreatePanel>}
+
         <section className="panel inventory-panel" aria-labelledby="list-title">
           <h2 id="list-title">{v.title}</h2>
-          <form className="inventory-form filter-row" method="get">
+          <AutoFilter>
             <label>{t.common.status}<select name="status" defaultValue={status ?? ""}>
               <option value="">{t.common.all}</option>
               {vulnStatuses.map((s) => <option key={s} value={s}>{v.status[s]}</option>)}
@@ -85,8 +111,8 @@ export default async function Vulnerabilities({ params, searchParams }: {
               {assets.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select></label>
             <label className="log-check inline"><input type="checkbox" name="active" value="1" defaultChecked={active} />{t.common.activeOnly}</label>
-            <button className="btn">{t.common.filter}</button>
-          </form>
+            <button className="btn filter-submit">{t.common.filter}</button>
+          </AutoFilter>
           {body && !body.vulnerabilities.length && <p className="muted">{v.empty}</p>}
           <div className="vuln-list">
             {body?.vulnerabilities.map((item) => (
@@ -128,29 +154,6 @@ export default async function Vulnerabilities({ params, searchParams }: {
           </div>
         </section>
 
-        <section className="panel inventory-panel" aria-labelledby="create-title">
-          <h2 id="create-title">{v.create}</h2>
-          <p className="muted"><small>{sla}</small></p>
-          {!admin ? <p className="muted">{t.common.viewer}</p> :
-            <form className="inventory-form scope-form" action={createVulnerability.bind(null, locale)}>
-              <label className="wide">{t.common.title}<input name="title" required minLength={3} maxLength={200} /></label>
-              <label>{t.common.severity}<select name="severity" defaultValue="">
-                <option value="">{t.common.none}</option>
-                {severities.map((s) => <option key={s} value={s}>{t.severity[s]}</option>)}
-              </select></label>
-              <label>{v.cvss}<input type="number" name="cvss" min={0.1} max={10} step={0.1} /></label>
-              <label>{t.common.asset}<select name="asset_id" defaultValue="">
-                <option value="">{t.common.noAsset}</option>
-                {assets.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.address})</option>)}
-              </select></label>
-              <label>{v.cve}<input name="cve" maxLength={300} placeholder="CVE-2024-3094" /></label>
-              <label>{v.cwe}<input name="cwe" maxLength={12} placeholder="CWE-79" /></label>
-              <label className="wide">{v.vector}<input name="cvss_vector" maxLength={200} placeholder="CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" /></label>
-              <label className="wide">{t.common.description}<textarea name="description" rows={2} maxLength={4000} /></label>
-              <label className="wide">{v.remediation}<textarea name="remediation" rows={2} maxLength={4000} /></label>
-              <Submit label={v.create} pending={t.common.saving} />
-            </form>}
-        </section>
       </div>
     </AppShell>
   );

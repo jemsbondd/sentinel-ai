@@ -57,3 +57,12 @@ regression. See `KNOWN_LIMITATIONS.md`.
 | Stress and failure tests on the isolated QA stack (floods, malformed TCP, 300 connections, PostgreSQL stopped 15 s) | See `SYSLOG.md`; no message loss during the database outage |
 
 `scope-smoke.mjs` now waits out the login rate limit (`Retry-After`) like the other suites; the limit itself is unchanged.
+
+## Layout increment (2026-12-06, fresh `sentinel-qa` stack)
+
+| Suite | Result |
+|---|---|
+| Web lint, typecheck, unit, build | Clean, 24 passed |
+| Browser (all four files; updated for the account menu, folded create panels and Syslog tabs) | 24 passed |
+| All smoke suites incl. `syslog-smoke.mjs` | Pass |
+| Visual audit, 14 pages at 1440 px and 390 px | Single-row top bar, no horizontal page scroll |

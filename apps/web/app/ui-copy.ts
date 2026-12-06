@@ -16,7 +16,7 @@ const en = {
     notificationsEmpty: "No open alerts.", notificationsNote: "Shows open monitoring alerts only.", acknowledged: "acknowledged",
     roles: { admin: "Admin", viewer: "Viewer" },
     roleNote: "Your role is enforced by the server and does not change with the experience mode.",
-    signOut: "Sign out", signIn: "Sign in", pending: "Please wait…",
+    account: "Account and display", language: "Language", signOut: "Sign out", signIn: "Sign in", pending: "Please wait…",
   },
   modes: {
     easy: { name: "Easy", hint: "Plain-language overview for owners and managers" },
@@ -189,7 +189,7 @@ const uz: Copy = {
     notificationsEmpty: "Ochiq ogohlantirish yo‘q.", notificationsNote: "Faqat ochiq monitoring ogohlantirishlari ko‘rsatiladi.", acknowledged: "tasdiqlangan",
     roles: { admin: "Administrator", viewer: "Kuzatuvchi" },
     roleNote: "Rolingiz serverda tekshiriladi va tajriba rejimiga bog‘liq emas.",
-    signOut: "Chiqish", signIn: "Kirish", pending: "Kutilmoqda…",
+    account: "Hisob va ko‘rinish", language: "Til", signOut: "Chiqish", signIn: "Kirish", pending: "Kutilmoqda…",
   },
   modes: {
     easy: { name: "Oddiy", hint: "Rahbarlar va egalar uchun sodda ko‘rinish" },
