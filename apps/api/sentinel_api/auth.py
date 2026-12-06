@@ -284,10 +284,15 @@ class PasswordInput(BaseModel):
 
 
 @router.post("/password", status_code=204, dependencies=[Depends(no_cache)])
-def change_password(payload: PasswordInput, credentials: Bearer) -> None:
-    """Replace the password (also the one-time password an operator issued). Other sessions end."""
+def change_password(
+    payload: PasswordInput,
+    credentials: Bearer,
+    user: Annotated[Account, Depends(account)],
+) -> None:
+    """Replace the password (also the one-time password an operator issued). Other sessions end.
+
+    The session is a dependency, so an anonymous caller gets 401 before the body is even validated."""
     key = session_key(credentials)
-    user = account(credentials)
     current = payload.current_password.get_secret_value()
     new = payload.new_password.get_secret_value()
     if new == current:

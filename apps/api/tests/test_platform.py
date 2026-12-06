@@ -108,3 +108,14 @@ class PasswordChangeTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             PasswordInput(current_password="x", new_password="short")
         PasswordInput(current_password="x", new_password="a-long-enough-password")
+
+
+class PasswordRouteAuthTests(unittest.TestCase):
+    def test_anonymous_password_change_is_401_not_422(self):
+        client = TestClient(app)
+        for body in (
+            {},
+            {"current_password": "x"},
+            {"current_password": "x", "new_password": "y" * 20},
+        ):
+            self.assertEqual(client.post("/auth/password", json=body).status_code, 401)
