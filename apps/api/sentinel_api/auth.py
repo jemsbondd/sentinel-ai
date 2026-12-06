@@ -1,7 +1,7 @@
 import re
 import secrets
 from threading import BoundedSemaphore
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 import psycopg
@@ -67,14 +67,19 @@ class LoginInput(BaseModel):
     password: SecretStr = Field(min_length=1, max_length=MAX_PASSWORD)
 
 
+Mode = Literal["easy", "professional", "expert"]
+
+
 class Session(BaseModel):
     access_token: str
     expires_in: int = SESSION_SECONDS
+    mode: Mode = "professional"
 
 
 class Account(BaseModel):
     id: UUID
     username: str
+    mode: Mode = "professional"
 
 
 def unauthorized() -> HTTPException:
@@ -149,7 +154,8 @@ def login(payload: LoginInput) -> Session:
         limit_attempts(username)
         with connect_postgres() as connection:
             row = connection.execute(
-                "SELECT id, password_salt, password_hash FROM local_accounts WHERE username = %s",
+                """SELECT id, password_salt, password_hash, experience_mode
+                   FROM local_accounts WHERE username = %s""",
                 (username,),
             ).fetchone()
 
@@ -171,7 +177,7 @@ def login(payload: LoginInput) -> Session:
         raise unavailable() from error
 
     log_sign_in(row[0], username, ok=True)
-    return Session(access_token=token)
+    return Session(access_token=token, mode=row[3])
 
 
 def log_sign_in(account_id, username: str, ok: bool) -> None:
@@ -207,13 +213,14 @@ def account(credentials: Bearer) -> Account:
 
         with connect_postgres() as connection:
             row = connection.execute(
-                "SELECT id, username FROM local_accounts WHERE id = %s", (account_id,)
+                "SELECT id, username, experience_mode FROM local_accounts WHERE id = %s",
+                (account_id,),
             ).fetchone()
     except (psycopg.Error, RedisError) as error:
         raise unavailable() from error
     if not row:
         raise unauthorized()
-    return Account(id=row[0], username=row[1])
+    return Account(id=row[0], username=row[1], mode=row[2])
 
 
 @router.post("/logout", status_code=204, dependencies=[Depends(no_cache)])

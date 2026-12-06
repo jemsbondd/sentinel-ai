@@ -96,11 +96,15 @@ jobs:
           for username in smoke-user smoke-user-other smoke-viewer smoke-approver; do
             printf '%s\n' "$SMOKE_PASSWORD" | docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts create-user "$username" --password-stdin
           done
+          # An account issued with an assigned experience mode (checked by experience.mjs).
+          printf '%s\n' "$SMOKE_PASSWORD" | docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts create-user smoke-easy --password-stdin --mode easy
           npm --prefix apps/web run test:smoke
           docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-one smoke-user admin
           docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-two smoke-user-other admin
           docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-one smoke-viewer viewer
           docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-one smoke-approver admin
+          docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-one smoke-easy viewer
+          export SMOKE_EASY=1
           node --test apps/web/scripts/inventory-smoke.mjs
           node --test apps/web/scripts/monitoring-smoke.mjs
           node --test apps/web/scripts/collector-smoke.mjs

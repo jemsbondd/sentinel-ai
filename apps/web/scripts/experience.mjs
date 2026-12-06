@@ -74,8 +74,9 @@ test("experience modes switch instantly, persist across reloads and keep the ses
       assert.equal(await page.locator("html").getAttribute("data-mode"), mode);
       await page.reload();
       await page.getByRole("heading", { level: 1, name: titles[mode] }).waitFor();
+      await accountButton(page).click();
       assert.equal(await page.getByRole("radio", { name: names[mode] }).getAttribute("aria-checked"), "true");
-      await accountButton(page).waitFor();
+      await closeMenu(page);
     }
     assert.deepEqual(problems, []);
   } finally { await context.close(); }
@@ -196,9 +197,11 @@ test("Uzbek localization of shell and dashboards", { skip }, async () => {
   const { context, page } = await session("smoke-user");
   try {
     await page.goto(web + "/uz");
-    await page.getByRole("radio", { name: "Oddiy" }).click();
+    await (await viaMenu(page, page.getByRole("radio", { name: "Oddiy" }))).click();
+    await closeMenu(page);
     await page.getByRole("heading", { level: 1, name: "IT holatingiz bir qarashda" }).waitFor();
-    await page.getByRole("radio", { name: "Ekspert" }).click();
+    await (await viaMenu(page, page.getByRole("radio", { name: "Ekspert" }))).click();
+    await closeMenu(page);
     await page.getByRole("heading", { level: 1, name: "Kiber boshqaruv markazi" }).waitFor();
   } finally { await context.close(); }
 });
@@ -239,5 +242,30 @@ test("screenshots", { skip: skip || !shots }, async () => {
     await pickMode(page, "expert");
     await page.waitForTimeout(300);
     await page.screenshot({ path: join(shots, "wall-display-command-center.png") });
+  } finally { await context.close(); }
+});
+
+test("the experience mode assigned with the credentials opens at sign-in and is cleared at sign-out", { skip: skip || !process.env.SMOKE_EASY }, async () => {
+  // smoke-easy is created with `create-user --mode easy`; a fresh browser has no mode cookie of its own.
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  try {
+    await page.goto(web + "/en/sign-in");
+    await page.getByLabel("Username").fill("smoke-easy");
+    await page.getByLabel("Password").fill(password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("heading", { level: 1, name: titles.easy }).waitFor();
+    assert.equal((await context.cookies()).find((c) => c.name === "sentinel_mode")?.value, "easy");
+    assert.equal(await accountButton(page).locator(".mode-chip").textContent(), "Easy", "mode shown on the account button");
+
+    // Switching in this browser is the person's own choice and survives a reload.
+    await pickMode(page, "expert");
+    await page.reload();
+    await page.getByRole("heading", { level: 1, name: titles.expert }).waitFor();
+
+    await accountButton(page).click();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.getByRole("link", { name: "Sign in" }).waitFor();
+    assert.equal((await context.cookies()).find((c) => c.name === "sentinel_mode"), undefined);
   } finally { await context.close(); }
 });

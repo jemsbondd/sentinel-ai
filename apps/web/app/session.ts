@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Locale } from "./messages";
 import { trustedAuthOrigin } from "./origin";
+import { isMode, modeCookie, preferenceMaxAge } from "./preferences";
 
 const cookieName = "sentinel_session";
 
@@ -77,8 +78,13 @@ export async function signIn(locale: Locale, form: FormData) {
     redirect(`/${locale}/sign-in?error=${error}`);
   }
 
-  const { access_token, expires_in } = await response.json();
-  (await cookies()).set(cookieName, access_token, {
+  const { access_token, expires_in, mode } = await response.json();
+  const store = await cookies();
+  // The experience mode assigned with the credentials opens at sign-in, unless this browser already chose one.
+  if (isMode(mode) && !store.get(modeCookie)?.value) {
+    store.set(modeCookie, mode, { sameSite: "lax", secure: origin.protocol === "https:", path: "/", maxAge: preferenceMaxAge });
+  }
+  store.set(cookieName, access_token, {
     httpOnly: true,
     sameSite: "lax",
     secure: origin.protocol === "https:",
@@ -101,5 +107,7 @@ export async function signOut(locale: Locale) {
     }
   }
   store.delete(cookieName);
+  // The next person to sign in on this browser gets the mode assigned to their own account.
+  store.delete(modeCookie);
   redirect(`/${locale}`);
 }

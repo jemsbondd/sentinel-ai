@@ -156,7 +156,13 @@ test("syslog: allowlisted ingestion over UDP and TCP, parsing, search, rate limi
     assert.equal((await call(`/syslog/sources/${sourceId}`, viewer, { method: "DELETE" })).status, 403);
 
     // Rate limit: a burst well above the bucket is cut, and the cut is counted rather than hidden.
-    await udp(Array.from({ length: 900 }, (_, i) => `<14>flood-${run}-${i}`));
+    // Paced in chunks of 100: a single burst of UDP can overflow the kernel socket buffer before the receiver
+    // reads it, and then too few datagrams arrive to exceed the bucket. ~1 s for 1 200 messages stays far
+    // above the limit (burst 500 + 50/s) while every datagram is actually delivered.
+    for (let chunk = 0; chunk < 12; chunk += 1) {
+      await udp(Array.from({ length: 100 }, (_, i) => `<14>flood-${run}-${chunk * 100 + i}`));
+      await sleep(80);
+    }
     const flooded = await until(async () => {
       const s = (await call("/syslog/sources", admin)).json.sources.find((x) => x.id === sourceId);
       return s && s.dropped > 0 ? s : null;
@@ -164,7 +170,7 @@ test("syslog: allowlisted ingestion over UDP and TCP, parsing, search, rate limi
     assert.ok(flooded.received >= 3);
     assert.equal(flooded.last_sender, sender);
     const stored = (await call(`/syslog/messages?q=${encodeURIComponent(`flood-${run}-`)}&limit=500`, admin)).json.messages.length;
-    assert.ok(stored < 900, `stored ${stored} of 900`);
+    assert.ok(stored < 1200, `stored ${stored} of 1200`);
 
     // Disabled: nothing more is stored.
     assert.equal((await call(`/syslog/sources/${sourceId}`, admin, { method: "PATCH", body: { enabled: false } })).status, 200);
