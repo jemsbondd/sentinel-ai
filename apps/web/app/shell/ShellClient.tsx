@@ -215,10 +215,10 @@ export function ShellClient(props: ShellProps) {
             <Icon name="search" size={16} /><span className="search-text">{t.shell.search}</span><kbd>Ctrl K</kbd>
           </button>
           <div className="topbar-spacer" />
-          <div className="prefs">
+          {!account?.username && <div className="prefs">
             <ModeSwitch locale={locale} mode={mode} onMode={chooseMode} />
-            {!account?.username && <LanguageSwitch locale={locale} path={pathname.replace(/^\/[a-z]{2}(?=\/|$)/, "")} />}
-          </div>
+            <LanguageSwitch locale={locale} path={pathname.replace(/^\/[a-z]{2}(?=\/|$)/, "")} />
+          </div>}
           <div className="topbar-actions">
             <span className={`health ${health.api}`} role="status" title={health.detail}>
               <i aria-hidden="true" /><span className="health-text">{t.shell.health[health.api]}</span>
@@ -275,6 +275,7 @@ function AccountMenu({ locale, mode, theme, account, role, signOut, onMode, onTh
         aria-label={`${t.shell.account}: ${account.username}`}>
         <span className="avatar" aria-hidden="true">{account.username.slice(0, 1).toUpperCase()}</span>
         <span className="username">{account.username}</span>
+        <span className="chip mode-chip">{t.modes[mode].name}</span>
         {role && <span className={`chip role ${role}`} title={t.shell.roleNote}>{t.shell.roles[role]}</span>}
         <Icon name="down" size={14} />
       </button>
@@ -282,7 +283,8 @@ function AccountMenu({ locale, mode, theme, account, role, signOut, onMode, onTh
         <div className="popover account-menu" role="dialog" aria-label={t.shell.account}>
           <p className="popover-title">{account.username}{role && <span className="muted small"> · {t.shell.roles[role]}</span>}</p>
           <p className="muted small">{t.shell.roleNote}</p>
-          <div className="menu-row only-small"><span>{t.shell.mode}</span><ModeSwitch locale={locale} mode={mode} onMode={onMode} /></div>
+          <div className="menu-row"><span>{t.shell.mode}</span><ModeSwitch locale={locale} mode={mode} onMode={onMode} />
+            <small className="muted">{t.modes[mode].hint}</small></div>
           <div className="menu-row"><span>{t.shell.language}</span><LanguageSwitch locale={locale} path={path} /></div>
           <label className="menu-row"><span>{t.shell.theme}</span>
             <select value={theme} onChange={(event) => onTheme(event.target.value as Theme)}>

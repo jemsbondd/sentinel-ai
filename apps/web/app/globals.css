@@ -715,10 +715,11 @@ html[data-theme="cyberpunk"] .syslog-row.sev-critical:hover { text-shadow: 0 0 .
 .only-small { display: none; }
 @media (max-width: 64rem) {
   .only-small { display: grid; }
-  .account-btn .username, .account-btn .chip.role, .account-btn .icon:last-child { display: none; }
+  .account-btn .username, .account-btn .chip.role, .account-btn .mode-chip, .account-btn .icon:last-child { display: none; }
   .account-btn { padding: .2rem; }
   .topbar { gap: .4rem; flex-wrap: nowrap; }
   .topbar > .icon-btn.only-mobile { order: -1; }
+  .account-menu { width: auto; }
   .topbar .search-trigger { flex: 1 1 6rem; }
 }
 html[data-theme="cyberpunk"] .account-btn:hover { box-shadow: var(--glow); }
@@ -762,3 +763,6 @@ html[data-theme="cyberpunk"] .create-panel > summary:hover { background: linear-
 .readonly-note { display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .6rem; border: 1px dashed var(--border-strong); border-radius: var(--radius); font-size: .78rem; color: var(--text-2); }
 .account-host { flex: none; }
 .account-btn .username { max-width: 11rem; }
+.mode-chip { font-size: .68rem; color: var(--text-2); }
+.account-menu .segmented { display: flex; }
+.account-menu .segmented button { flex: 1; }

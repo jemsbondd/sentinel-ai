@@ -46,10 +46,19 @@ Every module page follows the same order so people find controls in the same pla
 6. Pages with two kinds of content use **tabs** (`.tabs`, links with `aria-current="page"`), e.g. Syslog
    Messages / Sources. An organization without sources starts on Sources.
 
-**Top bar**: one row. Search on the left. On wide screens it shows the experience mode, a health dot,
-notifications, AI Copilot, fullscreen and the **account menu** (avatar, name, role). The account menu holds
-the theme, language and sign-out; on screens up to 64rem it also holds the experience mode. Signed-out
-visitors have no account menu, so mode and language stay in the bar.
+**Top bar**: one row. Search on the left, then a health dot, notifications, AI Copilot, fullscreen and the
+**account menu**. The menu button shows the avatar, name, current mode and role. Inside the menu are the
+experience mode (Easy / Professional / Expert, with a one-line hint), language, theme and sign-out.
+Signed-out visitors have no account menu, so mode and language stay in the bar.
+
+**Assigned experience mode**: an operator issues credentials with a mode, e.g.
+`python -m sentinel_api.accounts create-user alice --password-stdin --mode easy`. To change it later, run
+`python -m sentinel_api.accounts set-mode alice expert`.
+
+- At sign-in, a browser without its own mode choice opens the assigned mode.
+- A person can still switch modes; the choice is kept in that browser.
+- Signing out clears the browser's choice, so the next person gets the mode assigned to them.
+- The mode is only a display level. Permissions come from the membership role, which the server enforces.
 
 **Tables on phones** (`table.stack-mobile`, max 40rem): each row becomes a card. Each cell shows its column
 name from `data-label`, and the severity colour runs down the card's left edge.
