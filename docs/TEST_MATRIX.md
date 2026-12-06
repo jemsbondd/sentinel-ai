@@ -34,3 +34,13 @@ regression. See `KNOWN_LIMITATIONS.md`.
 | `scope-smoke.mjs` (two real administrators for four-eyes) | Pass |
 | Inventory, monitoring, collector, knowledge, security smoke | Pass |
 | 320 px overflow scan over 10 pages | No horizontal page scroll |
+
+## Security operations increment (2026-12-06, fresh `sentinel-qa` stack)
+
+| Suite | Result |
+|---|---|
+| API unit (incl. `test_incidents.py` 15: MITRE catalogue, playbooks, transitions, CVSS rating, CVE/CWE, fingerprint, SLA, RBAC, validation without echo) | 99 passed |
+| Web unit (incl. `modulesCopy` and `secopsCopy` uz/en parity) | 23 passed |
+| Browser (previous 20 + `secops-browser.mjs` 3: incident flow with playbook, vulnerability entry, viewer read-only, 10 roadmap pages and 4 new pages at 375 px) | 23 passed |
+| `secops-smoke.mjs` (incident lifecycle, playbook, assignee isolation, MITRE coverage, vulnerability dedup/SLA/acceptance, cross-org 404, activity log) | Pass, 3 consecutive runs on the same database |
+| Inventory, monitoring, collector, knowledge, security (all OpenAPI routes, incl. the new ones), logs, scope smoke | Pass |

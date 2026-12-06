@@ -8,63 +8,55 @@ export type NavId =
   | "scope"
   | "knowledge" | "aiModels" | "pentest" | "aiShield" | "learning" | "lab" | "agents";
 
-export type NavEntry = { id: NavId; icon: IconName; path?: string; planned?: boolean };
+/** `planned` entries have a page that describes the module honestly but no implementation yet. */
+export type NavEntry = { id: NavId; icon: IconName; path: string; planned?: boolean };
 export type NavGroup = { id: "operate" | "infrastructure" | "security" | "ai" | "planned"; items: NavEntry[] };
 
-const operate: NavEntry[] = [
-  { id: "overview", icon: "home", path: "" },
-  { id: "alerts", icon: "alert", path: "#alerts" },
-  { id: "monitoring", icon: "activity", path: "/monitoring" },
-  { id: "logs", icon: "terminal", path: "/logs" },
-];
-const infrastructure: NavEntry[] = [
-  { id: "assets", icon: "server", path: "/assets" },
-  { id: "topology", icon: "network", path: "/topology" },
-];
-const security: NavEntry[] = [
-  { id: "scope", icon: "target", path: "/scope" },
-];
-const ai: NavEntry[] = [
-  { id: "knowledge", icon: "book", path: "/knowledge" },
-  { id: "aiModels", icon: "bot", path: "/ai-models" },
-];
-const plannedAi: NavEntry[] = [
-  { id: "pentest", icon: "target", planned: true },
-  { id: "aiShield", icon: "shield", planned: true },
-  { id: "learning", icon: "layers", planned: true },
-  { id: "lab", icon: "grid", planned: true },
-  { id: "agents", icon: "bot", planned: true },
-];
+const entries = {
+  overview: { id: "overview", icon: "home", path: "" },
+  alerts: { id: "alerts", icon: "alert", path: "#alerts" },
+  monitoring: { id: "monitoring", icon: "activity", path: "/monitoring" },
+  logs: { id: "logs", icon: "terminal", path: "/logs" },
+  assets: { id: "assets", icon: "server", path: "/assets" },
+  topology: { id: "topology", icon: "network", path: "/topology" },
+  scope: { id: "scope", icon: "target", path: "/scope" },
+  knowledge: { id: "knowledge", icon: "book", path: "/knowledge" },
+  aiModels: { id: "aiModels", icon: "bot", path: "/ai-models" },
+  incidents: { id: "incidents", icon: "alert", path: "/incidents" },
+  vulns: { id: "vulns", icon: "bug", path: "/vulnerabilities" },
+  playbooks: { id: "playbooks", icon: "book", path: "/playbooks" },
+  mitre: { id: "mitre", icon: "target", path: "/mitre" },
+  dashboards: { id: "dashboards", icon: "grid", path: "/dashboards", planned: true },
+  syslog: { id: "syslog", icon: "terminal", path: "/syslog", planned: true },
+  configs: { id: "configs", icon: "file", path: "/configs", planned: true },
+  siem: { id: "siem", icon: "shield", path: "/siem", planned: true },
+  hunting: { id: "hunting", icon: "search", path: "/hunting", planned: true },
+  pentest: { id: "pentest", icon: "target", path: "/pentest", planned: true },
+  aiShield: { id: "aiShield", icon: "shield", path: "/ai-shield", planned: true },
+  learning: { id: "learning", icon: "layers", path: "/learning", planned: true },
+  lab: { id: "lab", icon: "grid", path: "/lab", planned: true },
+  agents: { id: "agents", icon: "bot", path: "/agents", planned: true },
+} satisfies Record<NavId, NavEntry>;
 
-/** Only entries with a `path` are real routes. `planned` entries are rendered as inert, labelled placeholders. */
+export const navEntries: Record<NavId, NavEntry> = entries;
+const pick = (...ids: NavId[]) => ids.map((id) => navEntries[id]);
+
 export const navigation: Record<Mode, NavGroup[]> = {
   easy: [
-    { id: "operate", items: [operate[0], operate[1], infrastructure[0], operate[3], ai[0]] },
+    { id: "operate", items: pick("overview", "alerts", "assets", "logs", "knowledge") },
   ],
   professional: [
-    { id: "operate", items: operate },
-    { id: "infrastructure", items: infrastructure },
-    { id: "security", items: security },
-    { id: "ai", items: ai },
-    { id: "planned", items: [
-      { id: "dashboards", icon: "grid", planned: true },
-      { id: "syslog", icon: "terminal", planned: true },
-      { id: "configs", icon: "file", planned: true },
-    ] },
+    { id: "operate", items: pick("overview", "alerts", "monitoring", "logs") },
+    { id: "infrastructure", items: pick("assets", "topology") },
+    { id: "security", items: pick("incidents", "vulns", "playbooks", "scope") },
+    { id: "ai", items: pick("knowledge", "aiModels") },
+    { id: "planned", items: pick("dashboards", "syslog", "configs") },
   ],
   expert: [
-    { id: "operate", items: operate },
-    { id: "infrastructure", items: infrastructure },
-    { id: "security", items: security },
-    { id: "ai", items: ai },
-    { id: "planned", items: [
-      ...plannedAi,
-      { id: "siem", icon: "shield", planned: true },
-      { id: "incidents", icon: "alert", planned: true },
-      { id: "hunting", icon: "search", planned: true },
-      { id: "mitre", icon: "target", planned: true },
-      { id: "vulns", icon: "bug", planned: true },
-      { id: "playbooks", icon: "book", planned: true },
-    ] },
+    { id: "operate", items: pick("overview", "alerts", "monitoring", "logs") },
+    { id: "infrastructure", items: pick("assets", "topology") },
+    { id: "security", items: pick("incidents", "vulns", "playbooks", "mitre", "scope") },
+    { id: "ai", items: pick("knowledge", "aiModels") },
+    { id: "planned", items: pick("siem", "hunting", "syslog", "configs", "dashboards", "pentest", "aiShield", "learning", "lab", "agents") },
   ],
 };

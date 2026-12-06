@@ -113,6 +113,7 @@ jobs:
           WEB_URL=http://127.0.0.1:3000 node --test apps/web/scripts/security-smoke.mjs
           node --test apps/web/scripts/logs-smoke.mjs
           node --test apps/web/scripts/scope-smoke.mjs
+          node --test apps/web/scripts/secops-smoke.mjs
       - name: Upload private CI mobile screenshots
         uses: actions/upload-artifact@v4
         with:

@@ -24,7 +24,8 @@ Last updated with the Stage 1 QA audit (`qa/full-platform-audit`); defect detail
 | UI | Easy / Professional / Expert dashboards on real API data | Tested | Labelled Synthetic while backend data is synthetic |
 | UI | uz / en | Tested | Parity test; ru architecture ready, no translations |
 | UI | One-click Markdown report | Tested | Built from caller's org data |
-| UI | Custom dashboard builder, widget fullscreen, import/export | Planned | Phase D |
+| UI | Custom dashboard builder, widget fullscreen, import/export | Planned | Phase D; roadmap page `/dashboards` |
+| UI | Roadmap pages for the 10 modules not yet built (purpose, prerequisites, safety rules, links to live modules) | Tested | Labelled "Not working yet"; collect, scan and analyse nothing |
 | UI | Persist mode per account (server-side) | Planned | Currently per-browser cookie |
 | AI | Copilot panel (status, rules) | Implemented | Static panel; not yet wired to the gateway |
 | AI | Gateway mock provider | Tested | Deterministic; used by CI |
@@ -38,7 +39,11 @@ Last updated with the Stage 1 QA audit (`qa/full-platform-audit`); defect detail
 | AI | AI Security Shield | Planned | `ARCHITECTURE_V4.md` §2 |
 | Lab | Security Lab | Planned | `ARCHITECTURE_V4.md` §4 |
 | Metrics | CPU/RAM/storage, interface traffic, services, VPN, firewall | Planned | Shown as "Not collected" |
-| Security | SIEM, log ingestion, MITRE, incidents, vulnerabilities, threat intel | Planned | Release 4; shown as inert "Planned" |
+| Security | Incidents: lifecycle with transition rules, notes, assignee, MITRE tags, from-alert creation, timeline, KPIs (MTTR) | Tested | `SECURITY_OPERATIONS.md`, `secops-smoke.mjs`, `secops-browser.mjs` |
+| Security | Response playbooks: 6 built-in NIST SP 800-61 checklists, attached to incidents, audited step ticks | Tested | Human checklists only; Sentinel executes nothing |
+| Security | Vulnerability register: CVSS-derived severity, CVE/CWE validation, fingerprint dedup, SLA due dates, risk acceptance with expiry | Tested | Manual entry; scanners will write the same schema later |
+| Security | MITRE ATT&CK matrix (14 tactics, 75 curated techniques) with incident and playbook coverage | Tested | Subset, not the full ATT&CK catalogue |
+| Security | SIEM, log ingestion (syslog), threat hunting, threat intel | Planned | Each has an honest roadmap page (`/siem`, `/syslog`, `/hunting`) |
 | Pentest | Scope Manager: authorization records, four-eyes approval, scope check, revocation, audit | Tested | `SCOPE_MANAGER.md`; no tool runs |
 | Pentest | Ownership proof for public targets, adapters (Nmap, ZAP, Greenbone, Nuclei, testssl.sh, Lynis, Trivy, Semgrep, Gitleaks, Garak, PyRIT) | Planned | Lifecycle, adapter contract and worker isolation in ARCHITECTURE_V4 §1 |
 | DevSecOps | GitHub/GitLab, Semgrep, Trivy, Gitleaks, SBOM | Planned | Release 5 |
