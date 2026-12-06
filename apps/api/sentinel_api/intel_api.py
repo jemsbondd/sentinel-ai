@@ -69,9 +69,10 @@ def status(member: Member) -> dict:
                 "label": intel.PROVIDER_LABELS[name],
                 "env": env,
                 "configured": name in providers,
-                "daily_budget": daily,
+                "daily_budget": intel.daily_budget(name),
+                "keyless": name in intel.KEYLESS,
             }
-            for name, (env, _fn, daily, _pm) in intel.PROVIDERS.items()
+            for name, (env, _fn, _daily, _pm) in intel.PROVIDERS.items()
         ],
         "cached_addresses": cached,
         "role": member.role,
@@ -115,6 +116,7 @@ def address(ip: str, member: Member) -> dict:
         "providers": providers,
         "fetched_at": fetched,
         "verdict": intel.verdict(feeds, providers),
+        "profile": intel.profile(providers),
     }
 
 

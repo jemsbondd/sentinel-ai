@@ -191,6 +191,26 @@ T = {
         "atk_action": "🎬 Harakat",
         "atk_msg": "📝 Xabar",
         "atk_vpn": "🕵️ VPN/Proxy",
+        "pv_kind": {
+            "tor": "🧅 Tor tarmog‘i",
+            "vpn": "🔴 VPN",
+            "proxy": "🟠 Proxy",
+            "hosting": "🟡 Hosting / data-markaz IP (VPN bo‘lishi mumkin)",
+            "mobile": "📱 Mobil operator IP",
+            "business": "🏢 Tashkilot tarmog‘i",
+            "residential": "✅ Oddiy uy IP (VPN/Proxy emas)",
+            "unknown": "❔ Turi aniqlanmadi",
+        },
+        "pv_operator": "🏷 Provayder",
+        "pv_protocols": "🔐 Protokollar",
+        "pv_anonymity": "anonimlik",
+        "pv_org": "🏛 Tashkilot",
+        "pv_net": "🌐 Tarmoq",
+        "pv_host": "🖥 Host",
+        "pv_loc": "📍 Joylashuv",
+        "pv_risk": "📈 Xavf bali",
+        "pv_abuse": "yaqinda suiiste’mol qilingan",
+        "pv_by": "🔎 Aniqlagan",
         "ti_title": "🧠 Tahdid razvedkasi",
         "ti_verdict": {
             "malicious": "⛔ Xavfli manzil",
@@ -212,7 +232,7 @@ T = {
             "hosting": "⚠️ VPN/Proxy yoki hosting IP",
             "mixed": "❔ Aralash/aniq emas",
         },
-        "rep_off": "❔ Tekshirilmadi (IPHub kaliti sozlanmagan)",
+        "rep_off": "❔ Tekshirilmadi (VPN aniqlash xizmati ulanmagan: Nazar → Integratsiyalar)",
         "rep_private": "🏠 Ichki (xususiy) manzil",
         "rep_fail": "❔ IPHub hozir javob bermadi",
         "atk_more": "… yana {n} ta hujum yozuvi bor (Nazar → Kiberxavfsizlik).",
@@ -380,6 +400,26 @@ T = {
         "atk_action": "🎬 Действие",
         "atk_msg": "📝 Сообщение",
         "atk_vpn": "🕵️ VPN/Proxy",
+        "pv_kind": {
+            "tor": "🧅 Сеть Tor",
+            "vpn": "🔴 VPN",
+            "proxy": "🟠 Прокси",
+            "hosting": "🟡 Хостинг / дата-центр (возможно VPN)",
+            "mobile": "📱 Мобильный оператор",
+            "business": "🏢 Сеть организации",
+            "residential": "✅ Обычный домашний IP (не VPN/прокси)",
+            "unknown": "❔ Тип не определён",
+        },
+        "pv_operator": "🏷 Провайдер",
+        "pv_protocols": "🔐 Протоколы",
+        "pv_anonymity": "анонимность",
+        "pv_org": "🏛 Организация",
+        "pv_net": "🌐 Сеть",
+        "pv_host": "🖥 Хост",
+        "pv_loc": "📍 Местоположение",
+        "pv_risk": "📈 Оценка риска",
+        "pv_abuse": "недавно замечен в злоупотреблениях",
+        "pv_by": "🔎 Обнаружили",
         "ti_title": "🧠 Разведка угроз",
         "ti_verdict": {
             "malicious": "⛔ Вредоносный адрес",
@@ -401,7 +441,7 @@ T = {
             "hosting": "⚠️ VPN/Proxy или хостинг",
             "mixed": "❔ Смешанный/неясно",
         },
-        "rep_off": "❔ Не проверено (ключ IPHub не задан)",
+        "rep_off": "❔ Не проверено (сервис определения VPN не подключён: Nazar → Интеграции)",
         "rep_private": "🏠 Внутренний (частный) адрес",
         "rep_fail": "❔ IPHub сейчас не ответил",
         "atk_more": "… и ещё записей об атаках: {n} (Nazar → Кибербезопасность).",
@@ -565,6 +605,26 @@ T = {
         "atk_action": "🎬 Action",
         "atk_msg": "📝 Message",
         "atk_vpn": "🕵️ VPN/Proxy",
+        "pv_kind": {
+            "tor": "🧅 Tor network",
+            "vpn": "🔴 VPN",
+            "proxy": "🟠 Proxy",
+            "hosting": "🟡 Hosting / data-centre IP (may be a VPN)",
+            "mobile": "📱 Mobile carrier IP",
+            "business": "🏢 Organization network",
+            "residential": "✅ Ordinary home IP (not VPN/proxy)",
+            "unknown": "❔ Type not determined",
+        },
+        "pv_operator": "🏷 Provider",
+        "pv_protocols": "🔐 Protocols",
+        "pv_anonymity": "anonymity",
+        "pv_org": "🏛 Organization",
+        "pv_net": "🌐 Network",
+        "pv_host": "🖥 Host",
+        "pv_loc": "📍 Location",
+        "pv_risk": "📈 Risk score",
+        "pv_abuse": "recently abused",
+        "pv_by": "🔎 Detected by",
         "ti_title": "🧠 Threat intelligence",
         "ti_verdict": {
             "malicious": "⛔ Malicious address",
@@ -586,7 +646,7 @@ T = {
             "hosting": "⚠️ VPN/Proxy or hosting IP",
             "mixed": "❔ Mixed/unclear",
         },
-        "rep_off": "❔ Not checked (IPHub key not set)",
+        "rep_off": "❔ Not checked (no VPN detection service connected: Nazar → Integrations)",
         "rep_private": "🏠 Internal (private) address",
         "rep_fail": "❔ IPHub did not answer",
         "atk_more": "… and {n} more attack records (Nazar → Cybersecurity).",
@@ -1449,7 +1509,10 @@ def render_attack(
         LINE,
         t["atk_vpn"],
     ]
-    if rep_state == "ok" and rep:
+    privacy = (intel or {}).get("profile")
+    if privacy:
+        lines += render_privacy(privacy, t)
+    elif rep_state == "ok" and rep:
         lines += [
             f"  {t['rep'][rep['kind']]}",
             f"  {t['atk_isp']}: {v(rep['isp'])}",
@@ -1458,12 +1521,72 @@ def render_attack(
     else:
         lines.append(f"  {t['rep_' + rep_state]}")
     public = attacks.public_ip(event["src_ip"])
-    if public:
+    if public and not privacy:
         lines.append(f'  🔗 <a href="https://iphub.info/?ip={public}">IPHub</a>')
     if intel:
         lines += [LINE, t["ti_title"], f"  {t['ti_verdict'][intel['verdict']]}"]
         lines += render_intel(intel, t)
     return "\n".join(lines)
+
+
+def render_privacy(p: dict, t: dict) -> list[str]:
+    """The VPN/Proxy block: kind and operator (NordVPN, ProtonVPN, Tor ...), network, location and risk."""
+
+    def v(value):
+        return esc(value) if value else "—"
+
+    head = t["pv_kind"][p["kind"]]
+    if p.get("operator") and p["kind"] != "tor":
+        head += f" · <b>{esc(p['operator'])}</b>"
+    out = [f"  {head}"]
+    if p.get("operator") and p["kind"] in ("vpn", "proxy", "hosting"):
+        name = esc(p["operator"])
+        if p.get("operator_url"):
+            name = f'<a href="{html.escape(p["operator_url"], quote=True)}">{name}</a>'
+        extra = (
+            f" · {t['pv_anonymity']}: {esc(p['anonymity'])}"
+            if p.get("anonymity")
+            else ""
+        )
+        out.append(f"  {t['pv_operator']}: {name}{extra}")
+    if p.get("protocols"):
+        out.append(f"  {t['pv_protocols']}: {esc(', '.join(p['protocols']))}")
+    out.append(f"  {t['atk_isp']}: {v(p.get('isp'))}")
+    org = " · ".join(x for x in (p.get("organisation"), p.get("asn")) if x)
+    if org:
+        out.append(f"  {t['pv_org']}: {esc(org)}")
+    net = " · ".join(x for x in (p.get("range"), p.get("usage")) if x)
+    if net:
+        out.append(f"  {t['pv_net']}: {esc(net)}")
+    if p.get("hostname"):
+        out.append(f"  {t['pv_host']}: <code>{esc(p['hostname'])}</code>")
+    place = ", ".join(
+        x for x in (p.get("city"), p.get("region"), p.get("country")) if x
+    )
+    if p.get("country_code"):
+        place = f"{place} ({p['country_code']})" if place else p["country_code"]
+    if place:
+        out.append(
+            f"  {t['pv_loc']}: {esc(place)}"
+            + (f" · {esc(p['timezone'])}" if p.get("timezone") else "")
+        )
+    if p.get("risks"):
+        risk = " · ".join(f"{name} {value}/100" for name, value in p["risks"].items())
+        out.append(
+            f"  {t['pv_risk']}: {esc(risk)}"
+            + (f" · ⚠️ {t['pv_abuse']}" if p.get("recent_abuse") else "")
+        )
+    if p.get("detected_by"):
+        out.append(f"  {t['pv_by']}: {esc(', '.join(p['detected_by']))}")
+    if p.get("links"):
+        out.append(
+            "  🔗 "
+            + " · ".join(
+                f'<a href="{html.escape(url, quote=True)}">{esc(name)}</a>'
+                for name, url in p["links"].items()
+            )
+        )
+    return out
 
 
 def render_intel(intel: dict, t: dict) -> list[str]:
@@ -1709,17 +1832,19 @@ def attack_messages(client, connection, link: dict, events: list) -> list[str]:
         ):
             skipped += 1
             continue
+        try:
+            known = threat_intel.lookup(connection, event["src_ip"])
+        except psycopg.Error:
+            known = None
         rep_state, rep = "private", None
-        if attacks.public_ip(event["src_ip"]):
+        if known and known.get("profile"):
+            rep_state = "ok"
+        elif attacks.public_ip(event["src_ip"]):
             if not os.getenv("IPHUB_API_KEY", "").strip():
                 rep_state = "off"
             else:
                 rep = attacks.reputation(event["src_ip"])
                 rep_state = "ok" if rep else "fail"
-        try:
-            known = threat_intel.lookup(connection, event["src_ip"])
-        except psycopg.Error:
-            known = None
         out.append(
             render_attack(
                 event,

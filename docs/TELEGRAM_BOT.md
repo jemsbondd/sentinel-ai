@@ -89,6 +89,9 @@ VPN/Proxy. A field the vendor does not send is shown as "—"; it is never guess
   device name. Internal addresses are never written into the message.
 - **VPN/Proxy (IPHub):** set `IPHUB_API_KEY` (the free plan at iphub.info allows 1000 lookups a day) to fill in
   "Regular IP / VPN-Proxy-hosting", ISP and country. Only the attacker's **public** IP is sent to iphub.info.
+  With proxycheck.io (`PROXYCHECK_ENABLED=true`, or a free `PROXYCHECK_API_KEY`), IPQualityScore or vpnapi.io
+  connected, the block names the kind (Tor / VPN / proxy / hosting / mobile / home) and the **VPN operator**
+  (e.g. ProtonVPN) with protocols, network, location and risk; see docs/THREAT_INTEL.md.
   Answers are cached for a day. Without a key the message says "not checked".
 - **Setup:** send the device's syslog to Nazar (UDP/TCP 5514), then add it under **Syslog → add source** with
   its address and a name the team recognises. Example for FortiGate: `config log syslogd setting` →

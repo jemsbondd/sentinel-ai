@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { askIntel } from "../../intel-actions";
-import { SIGNUP, intelCopy, isIntelResult, verdictTone, type Verdict } from "../../intel-copy";
+import { SIGNUP, intelCopy, isIntelResult, privacyTone, verdictTone, type PrivacyKind, type Verdict } from "../../intel-copy";
 import { isLocale } from "../../messages";
 import { formatWhen } from "../../secops-ui";
 import { currentSession, inventoryRequest } from "../../session";
@@ -9,10 +9,17 @@ import { AppShell } from "../../shell/AppShell";
 type Status = {
   worker: { online: boolean }; cached_addresses: number;
   feeds: { feed: string; label: string; strong: boolean; fetched_at?: string | null; entries?: number; error?: string | null }[];
-  providers: { name: string; label: string; env: string; configured: boolean; daily_budget: number }[];
+  providers: { name: string; label: string; env: string; configured: boolean; daily_budget: number; keyless?: boolean }[];
+};
+type Privacy = {
+  kind: PrivacyKind; operator: string | null; operator_url: string | null; protocols: string[]; anonymity: string | null;
+  detected_by: string[]; isp: string | null; organisation: string | null; asn: string | null; range: string | null;
+  hostname: string | null; usage: string | null; city: string | null; region: string | null; country: string | null;
+  country_code: string | null; timezone: string | null; risks: Record<string, number>; recent_abuse: boolean;
+  links: Record<string, string>;
 };
 type Known = {
-  ip: string; verdict: Verdict; fetched_at: string | null;
+  ip: string; verdict: Verdict; fetched_at: string | null; profile?: Privacy | null;
   feeds: { feed: string; label: string; note: string | null; strong: boolean }[];
   providers: {
     abuseipdb?: { score: number; reports: number; isp: string | null; usage: string | null; link: string };
@@ -42,6 +49,9 @@ export default async function Integrations({ params, searchParams }: {
   const known: Known | null = ipResponse?.ok ? await ipResponse.json() : null;
   const when = formatWhen(locale);
   const p = known?.providers;
+  const v = known?.profile;
+  const joined = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ");
+  const place = v ? [v.city, v.region, v.country].filter(Boolean).join(", ") + (v.country_code ? ` (${v.country_code})` : "") : "";
 
   return (
     <AppShell locale={locale}>
@@ -71,6 +81,27 @@ export default async function Integrations({ params, searchParams }: {
               <div className="intel-card">
                 <p><code>{known.ip}</code> <span className={`chip sev sev-${verdictTone[known.verdict]}`}>{t.verdicts[known.verdict]}</span>
                   {known.fetched_at && <span className="muted small"> · {when(known.fetched_at)}</span>}</p>
+                {v && <>
+                  <h3 className="small">{t.privacy.title}</h3>
+                  <p><span className={`chip sev sev-${privacyTone[v.kind]}`}>{t.privacy.kinds[v.kind]}</span>
+                    {v.operator && v.kind !== "tor" && <> <strong>{v.operator_url && /^https:\/\//.test(v.operator_url)
+                      ? <a href={v.operator_url} rel="noreferrer noopener" target="_blank">{v.operator}</a> : v.operator}</strong></>}</p>
+                  <dl className="finding-body">
+                    {(v.protocols.length > 0 || v.anonymity) && <><dt>{t.privacy.protocols}</dt>
+                      <dd>{joined(v.protocols.join(", "), v.anonymity ? `${t.privacy.anonymity}: ${v.anonymity}` : null)}</dd></>}
+                    {v.isp && <><dt>{t.privacy.isp}</dt><dd>{v.isp}</dd></>}
+                    {(v.organisation || v.asn) && <><dt>{t.privacy.org}</dt><dd>{joined(v.organisation, v.asn)}</dd></>}
+                    {(v.range || v.usage) && <><dt>{t.privacy.net}</dt><dd>{joined(v.range, v.usage)}</dd></>}
+                    {v.hostname && <><dt>{t.privacy.host}</dt><dd><code>{v.hostname}</code></dd></>}
+                    {place.trim() && <><dt>{t.privacy.location}</dt><dd>{joined(place.trim(), v.timezone)}</dd></>}
+                    {Object.keys(v.risks).length > 0 && <><dt>{t.privacy.risk}</dt>
+                      <dd>{Object.entries(v.risks).map(([n, r]) => `${n} ${r}/100`).join(" · ")}{v.recent_abuse ? ` · ⚠ ${t.privacy.abuse}` : ""}</dd></>}
+                    {v.detected_by.length > 0 && <><dt>{t.privacy.by}</dt><dd>{v.detected_by.join(", ")}</dd></>}
+                    {Object.keys(v.links).length > 0 && <><dt>{t.privacy.links}</dt>
+                      <dd>{Object.entries(v.links).filter(([, url]) => /^https:\/\//.test(url)).map(([n, url], i) => <span key={n}>{i > 0 && " · "}<a href={url} rel="noreferrer noopener" target="_blank">{n}</a></span>)}</dd></>}
+                  </dl>
+                  <h3 className="small">{t.reputation}</h3>
+                </>}
                 <dl className="finding-body">
                   <dt>{t.lists}</dt>
                   <dd>{known.feeds.length ? known.feeds.map((f) => f.label + (f.note ? ` (${f.note})` : "")).join(", ") : t.none}</dd>
@@ -97,7 +128,7 @@ export default async function Integrations({ params, searchParams }: {
                 <tr key={s.name}>
                   <td data-label={t.cols.service}><strong>{s.label}</strong></td>
                   <td data-label={t.cols.status}>{s.configured
-                    ? <span className="chip kind-chip kind-live">● {t.on}</span>
+                    ? <span className="chip kind-chip kind-live">● {s.keyless ? t.onKeyless : t.on}</span>
                     : <><span className="chip kind-chip kind-planned">○ {t.off}</span> <a className="small" href={SIGNUP[s.name]} rel="noreferrer noopener" target="_blank">{t.signup} ↗</a></>}</td>
                   <td data-label={t.cols.key}><code>{s.env}</code></td>
                   <td data-label={t.cols.budget}>{s.daily_budget}</td>

@@ -277,5 +277,176 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(client.get("/intel/ip/192.168.0.1").status_code, 422)
 
 
+PROXYCHECK_VPN = {
+    "status": "ok",
+    "89.187.180.1": {
+        "network": {
+            "asn": "AS60068",
+            "range": "89.187.180.0/22",
+            "hostname": "unn-89-187-180-1.cdn77.com",
+            "provider": "Datacamp Limited",
+            "organisation": "Cdn77 CHI",
+            "type": "Hosting",
+        },
+        "location": {
+            "country_name": "United States",
+            "country_code": "US",
+            "region_name": "Illinois",
+            "city_name": "Chicago",
+            "timezone": "America/Chicago",
+        },
+        "detections": {
+            "proxy": False,
+            "vpn": True,
+            "tor": False,
+            "hosting": True,
+            "anonymous": True,
+            "risk": 50,
+        },
+        "operator": {
+            "name": "ProtonVPN",
+            "url": "https://protonvpn.com/",
+            "anonymity": "high",
+            "protocols": ["WireGuard", "OpenVPN"],
+        },
+    },
+}
+PROXYCHECK_TOR = {
+    "status": "ok",
+    "185.220.101.4": {
+        "network": {
+            "asn": "AS60729",
+            "provider": "Stiftung Erneuerbare Freiheit",
+            "type": "Business",
+        },
+        "location": {
+            "country_name": "Germany",
+            "country_code": "DE",
+            "city_name": "Berlin",
+        },
+        "detections": {"proxy": True, "vpn": False, "tor": True, "risk": 100},
+        "operator": {"name": "TOR", "url": "javascript:alert(1)"},
+    },
+}
+
+
+class PrivacyTests(unittest.TestCase):
+    def only(self, **env):
+        names = [
+            "PROXYCHECK_API_KEY",
+            "PROXYCHECK_ENABLED",
+            "IPHUB_API_KEY",
+            "IPQS_API_KEY",
+            "VPNAPI_API_KEY",
+            *KEYS,
+        ]
+        return mock.patch.dict(os.environ, {**{k: "" for k in names}, **env})
+
+    def test_proxycheck_names_the_vpn_operator(self):
+        with self.only(PROXYCHECK_ENABLED="true"):
+            self.assertEqual(intel.configured(), ["proxycheck"])
+            self.assertEqual(intel.daily_budget("proxycheck"), 90)
+            opener = opener_for({"proxycheck.io/v3/89.187.180.1": PROXYCHECK_VPN})
+            found = intel.ask_providers("89.187.180.1", opener, budget=lambda n: True)
+        self.assertNotIn("key=", opener.calls[0].full_url)
+        p = intel.profile(found)
+        self.assertEqual((p["kind"], p["operator"]), ("vpn", "ProtonVPN"))
+        self.assertEqual(p["protocols"], ["WireGuard", "OpenVPN"])
+        self.assertEqual(
+            (p["asn"], p["city"], p["country_code"]), ("AS60068", "Chicago", "US")
+        )
+        self.assertEqual(p["detected_by"], ["proxycheck.io"])
+        with self.only(PROXYCHECK_API_KEY="k" * 20):
+            self.assertEqual(intel.daily_budget("proxycheck"), 900)
+
+    def test_tor_and_unsafe_operator_link(self):
+        with self.only(PROXYCHECK_ENABLED="1"):
+            found = intel.ask_providers(
+                "185.220.101.4",
+                opener_for({"proxycheck": PROXYCHECK_TOR}),
+                budget=lambda n: True,
+            )
+        p = intel.profile(found)
+        self.assertEqual(p["kind"], "tor")
+        self.assertIsNone(p["operator_url"])  # only https links are kept
+
+    def test_iphub_ipqs_vpnapi_merge(self):
+        answers = {
+            "iphub.info": {
+                "block": 0,
+                "isp": "UZTELECOM",
+                "asn": 8193,
+                "countryCode": "UZ",
+                "hostname": "1.2.3.4",
+            },
+            "ipqualityscore.com": {
+                "success": True,
+                "fraud_score": 85,
+                "vpn": False,
+                "proxy": False,
+                "tor": False,
+                "recent_abuse": True,
+                "connection_type": "Residential",
+                "ISP": "Uztelecom",
+                "city": "Tashkent",
+                "country_code": "UZ",
+            },
+            "vpnapi.io": {
+                "security": {
+                    "vpn": False,
+                    "proxy": False,
+                    "tor": False,
+                    "relay": False,
+                },
+                "network": {"autonomous_system_organization": "Uzbek Telecom"},
+                "location": {},
+            },
+        }
+        with self.only(
+            IPHUB_API_KEY="h" * 20, IPQS_API_KEY="q" * 20, VPNAPI_API_KEY="v" * 20
+        ):
+            found = intel.ask_providers(
+                "84.54.64.10", opener_for(answers), budget=lambda n: True
+            )
+        p = intel.profile(found)
+        self.assertEqual(p["kind"], "residential")
+        self.assertEqual(
+            (p["isp"], p["asn"], p["city"]), ("UZTELECOM", "AS8193", "Tashkent")
+        )
+        self.assertIsNone(
+            p["hostname"]
+        )  # IPHub echoes the address when there is no hostname
+        self.assertEqual(p["risks"], {"ipqs": 85})
+        self.assertTrue(p["recent_abuse"])
+        self.assertEqual(intel.profile({}), None)
+
+    def test_vpn_block_in_three_languages(self):
+        with self.only(PROXYCHECK_ENABLED="true"):
+            found = intel.ask_providers(
+                "89.187.180.1",
+                opener_for({"proxycheck": PROXYCHECK_VPN}),
+                budget=lambda n: True,
+            )
+        p = intel.profile(found)
+        for locale, word in (
+            ("uz", "Provayder"),
+            ("ru", "Провайдер"),
+            ("en", "Provider"),
+        ):
+            text = "\n".join(telegram_bot.render_privacy(p, telegram_bot.T[locale]))
+            self.assertIn("<b>ProtonVPN</b>", text)
+            self.assertIn(word, text)
+            self.assertIn("WireGuard, OpenVPN", text)
+            self.assertIn("Chicago, Illinois, United States (US)", text)
+        known = {
+            "ip": "89.187.180.1",
+            "feeds": [],
+            "providers": found,
+            "verdict": "unknown",
+            "profile": p,
+        }
+        self.assertEqual(intel.short(known), "VPN ProtonVPN")
+
+
 if __name__ == "__main__":
     unittest.main()
