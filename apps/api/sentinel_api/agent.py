@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import mitre
+from . import mitre, threat_intel
 from .activity import write_event
 from .auth import no_cache
 from .inventory import Admin, Member
@@ -145,12 +145,19 @@ def correlate_attacks(connection, org_id) -> int:
         last,
         targets,
     ) in rows:
-        if rank < 3 or (events < MIN_EVENTS and repeats < MIN_REPEATS):
+        if rank < 3:
             continue
-        severity = "critical" if rank == 4 else "high"
+        public = is_public(ip)
+        known = threat_intel.lookup(connection, ip, online=False) if public else None
+        listed = bool(known and any(f["strong"] for f in known["feeds"]))
+        # A high/critical attack from an address on a strong blocklist (Spamhaus DROP, botnet C2) is enough.
+        if events < MIN_EVENTS and repeats < MIN_REPEATS and not listed:
+            continue
+        severity = "critical" if rank == 4 or listed else "high"
         names = sorted(n for n in names if n)[:5]
         vendor = (vendors or [None])[0]
-        public = is_public(ip)
+        benign = bool(known and known["verdict"] == "benign")
+        intel_line = threat_intel.short(known)
         description = (
             f"Rule: {events} high/critical attack events or {repeats} repeats from one address within "
             f"{ATTACK_WINDOW_MINUTES} minutes (threshold {MIN_EVENTS} events or {MIN_REPEATS} repeats).\n"
@@ -162,7 +169,14 @@ def correlate_attacks(connection, org_id) -> int:
             f"Targets: {len(targets or [])} address(es)\nFirst seen: {first:%Y-%m-%d %H:%M:%S %Z}; "
             f"last seen: {last:%Y-%m-%d %H:%M:%S %Z}\n"
             + (
-                "Proposed action: block this address on the firewall (waiting for an administrator's approval)."
+                f"Threat intelligence: {intel_line} (verdict: {known['verdict']})\n"
+                if intel_line
+                else ""
+            )
+            + (
+                "Known benign service (GreyNoise): check before blocking; no block proposal."
+                if benign
+                else "Proposed action: block this address on the firewall (waiting for an administrator's approval)."
                 if public
                 else "Internal address: the host may be infected or misused. Investigate it; no automatic block."
             )
@@ -188,7 +202,7 @@ def correlate_attacks(connection, org_id) -> int:
             actor="nazar-ai",
             details={"ip": ip, "events": events, "repeats": repeats},
         )
-        if public:
+        if public and not benign:
             connection.execute(
                 """INSERT INTO agent_proposals (org_id, id, kind, target, vendor, incident_id, reason)
                    VALUES (%s, %s, 'block_ip', %s, %s, %s, %s)
@@ -199,7 +213,10 @@ def correlate_attacks(connection, org_id) -> int:
                     ip,
                     vendor,
                     incident_id,
-                    f"{events} attack events ({', '.join(names)[:200]}) from {ip} in {ATTACK_WINDOW_MINUTES} min",
+                    (
+                        f"{events} attack events ({', '.join(names)[:200]}) from {ip} in {ATTACK_WINDOW_MINUTES} min"
+                        + (f"; {intel_line}" if intel_line else "")
+                    )[:500],
                 ),
             )
     return opened

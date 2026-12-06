@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import type { Asset } from "../../api";
+import { intelCopy } from "../../intel-copy";
 import { isLocale } from "../../messages";
 import { changeVulnerabilityStatus, createVulnerability } from "../../secops-actions";
 import { resultOf, secopsCopy, severities, vulnStatuses, type Vulnerability, type VulnStats } from "../../secops-copy";
@@ -29,6 +30,7 @@ export default async function Vulnerabilities({ params, searchParams }: {
   if (!isLocale(locale)) notFound();
   if (!(await currentSession())) redirect(`/${locale}/sign-in`);
   const t = secopsCopy[locale];
+  const ti = intelCopy[locale];
   const v = t.vulns;
   const search = await searchParams;
   const status = pick(search.status, vulnStatuses);
@@ -125,11 +127,15 @@ export default async function Vulnerabilities({ params, searchParams }: {
                   <span className={`chip status st-${item.status}`}>{v.status[item.status]}</span>
                   {item.overdue && <span className="chip overdue">{v.overdue}</span>}
                   {item.acceptance_expired && <span className="chip overdue">{v.expired}</span>}
+                  {!!item.kev?.length && <span className="chip sev sev-critical" title={ti.kev}>KEV{item.kev_ransomware ? " · ransomware" : ""}</span>}
+                  {item.epss != null && <span className="chip" title={ti.epss}>EPSS {(Math.floor(item.epss * 1000) / 10).toFixed(1)}%</span>}
                 </summary>
                 <div className="vuln-body">
                   <dl className="kv-grid">
                     <div><dt>{t.common.asset}</dt><dd>{item.asset_name ? `${item.asset_name} (${item.asset_address})` : t.common.none}</dd></div>
                     {!!item.cve.length && <div><dt>CVE</dt><dd>{item.cve.map((c) => <code key={c} className="scope-target">{c}</code>)}</dd></div>}
+                    {!!item.kev?.length && <div><dt>{ti.kev}</dt><dd>{item.kev.join(", ")}{item.kev_ransomware ? ` · ${ti.ransomware}` : ""}</dd></div>}
+                    {item.epss != null && <div><dt>{ti.epss}</dt><dd>{(item.epss * 100).toFixed(2)}%{item.epss_percentile != null ? ` (top ${(100 - item.epss_percentile * 100).toFixed(1)}%)` : ""}</dd></div>}
                     {item.cwe && <div><dt>CWE</dt><dd><code>{item.cwe}</code></dd></div>}
                     {item.cvss_vector && <div><dt>CVSS</dt><dd><code>{item.cvss_vector}</code></dd></div>}
                     <div><dt>{v.due}</dt><dd>{day.format(new Date(item.due_at))}</dd></div>

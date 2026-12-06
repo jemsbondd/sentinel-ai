@@ -885,3 +885,8 @@ html[data-theme="cyberpunk"] .create-panel > summary:hover { background: linear-
 .chip.state-approved, .chip.state-applied { color: var(--c-ok, var(--accent)); border-color: var(--c-ok, var(--accent)); }
 .tiers ul { margin: .3rem 0 .6rem; padding-left: 1.1rem; display: grid; gap: .3rem; }
 .tiers h3 { font-size: .85rem; margin: .4rem 0 0; }
+
+.intel-card { margin-top: .5rem; padding: .6rem .8rem; border: 1px solid var(--border); border-radius: var(--radius); }
+.intel-card dl { margin: .3rem 0 0; }
+.integrations-page .chip { white-space: normal; overflow-wrap: anywhere; }
+.integrations-page .inline-form { margin: .4rem 0 0; }

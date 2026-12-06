@@ -118,7 +118,11 @@ def due(severity: str, start: datetime) -> datetime:
 FIELDS = """v.id, v.seq, v.title, v.description, v.remediation, v.severity, v.cvss::float AS cvss,
     v.cvss_vector, v.cve, v.cwe, v.asset_id, v.source, v.status, v.accepted_until, v.due_at, v.occurrences,
     v.first_seen, v.last_seen, v.resolved_at, v.updated_at, a.name AS asset_name,
-    host(a.address) AS asset_address, creator.username AS created_by"""
+    host(a.address) AS asset_address, creator.username AS created_by,
+    (SELECT coalesce(array_agg(k.cve ORDER BY k.cve), '{}') FROM kev k WHERE k.cve = ANY(v.cve)) AS kev,
+    (SELECT bool_or(k.ransomware) FROM kev k WHERE k.cve = ANY(v.cve)) AS kev_ransomware,
+    (SELECT max(e.score)::float FROM epss e WHERE e.cve = ANY(v.cve)) AS epss,
+    (SELECT max(e.percentile)::float FROM epss e WHERE e.cve = ANY(v.cve)) AS epss_percentile"""
 JOINS = """LEFT JOIN assets a ON a.org_id = v.org_id AND a.id = v.asset_id
     LEFT JOIN local_accounts creator ON creator.id = v.created_by"""
 
@@ -178,6 +182,7 @@ def list_vulnerabilities(
                   AND (%s::uuid IS NULL OR v.asset_id = %s::uuid)
                   AND (NOT %s OR v.status IN ('open', 'in_progress'))
                 ORDER BY (v.status NOT IN ('open', 'in_progress')),
+                         NOT EXISTS (SELECT 1 FROM kev k WHERE k.cve = ANY(v.cve)),
                          array_position(ARRAY['critical','high','medium','low'], v.severity),
                          v.cvss DESC NULLS LAST, v.due_at
                 LIMIT %s""",
@@ -202,7 +207,9 @@ def list_vulnerabilities(
                  count(*) FILTER (WHERE status IN ('open', 'in_progress') AND severity = 'low') AS low,
                  count(*) FILTER (WHERE status IN ('open', 'in_progress') AND due_at <= now()) AS overdue,
                  count(*) FILTER (WHERE status = 'accepted') AS accepted,
-                 count(*) FILTER (WHERE status = 'fixed' AND resolved_at >= now() - interval '30 days') AS fixed_30d
+                 count(*) FILTER (WHERE status = 'fixed' AND resolved_at >= now() - interval '30 days') AS fixed_30d,
+                 count(*) FILTER (WHERE status IN ('open', 'in_progress')
+                                    AND EXISTS (SELECT 1 FROM kev k WHERE k.cve = ANY(vulnerabilities.cve))) AS exploited
                FROM vulnerabilities WHERE org_id = %s""",
             (member.org_id,),
         ).fetchone()

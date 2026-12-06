@@ -9,6 +9,7 @@ import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg.rows import dict_row
 
+from . import threat_intel
 from .auth import no_cache
 from .inventory import Member
 from .storage import connect_postgres
@@ -106,6 +107,17 @@ def summary(member: Member, hours: int = Query(24, ge=1, le=720)) -> dict:
                 window,
             ).fetchall()
             status = analyzer(cursor)
+            for row in attackers:
+                known = threat_intel.lookup(connection, row["ip"], online=False)
+                row["intel"] = (
+                    {
+                        "verdict": known["verdict"],
+                        "feeds": [f["label"] for f in known["feeds"]],
+                        "summary": threat_intel.short(known),
+                    }
+                    if known
+                    else None
+                )
     except psycopg.Error as error:
         raise unavailable(error) from error
     counts = {"attack": {}, "system": {}}
