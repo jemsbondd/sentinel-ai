@@ -19,7 +19,7 @@ these modules acts on infrastructure: they record, track and report decisions pe
 
 Six built-in checklists (phishing, ransomware, malware, compromised account, denial of service, data
 leak) grouped by NIST SP 800-61 phases, in English and Uzbek. A playbook is attached to an incident and
-its steps are ticked by a person; every tick is audited. Sentinel never executes a step.
+its steps are ticked by a person; every tick is audited. Nazar never executes a step.
 
 ## Vulnerabilities (`/vulnerabilities`, API `/vulnerabilities`)
 

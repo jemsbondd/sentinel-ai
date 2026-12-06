@@ -11,7 +11,7 @@ let browser;
 
 // Below 1024px the sidebar is an off-canvas drawer; open it like a user would before using a nav link.
 // Theme, and on narrow screens also mode, language and sign-out, live in the account menu of the top bar.
-const accountButton = (page) => page.getByRole("button", { name: /^(Account and display|Hisob va ko‘rinish|Учётная запись и вид):/ });
+const accountButton = (page) => page.getByRole("button", { name: /^(Profile|Profil|Профиль):/ });
 async function viaMenu(page, locator) {
   if (!(await locator.isVisible())) await accountButton(page).click();
   return locator;
@@ -57,9 +57,9 @@ for (const width of [320, 375, 768, 1440]) {
       await (await viaMenu(page, page.getByRole("link", { name: "English" }))).click();
       await page.getByRole("heading", { name: "Infrastructure overview" }).waitFor();
       assert.equal(await page.locator("html").getAttribute("lang"), "en");
+      // Direction pages need a session; signed-out visitors are sent to sign in.
       await nav(page, "Alerts", { exact: true });
-      await page.waitForURL(/#alerts$/);
-      assert.equal(new URL(page.url()).hash, "#alerts");
+      await page.waitForURL(/\/en\/sign-in$/);
     } finally {
       await page.close();
     }
@@ -88,7 +88,8 @@ test("web login, localized session and logout", { skip: !password }, async () =>
     await (await viaMenu(page, page.getByRole("link", { name: "Русский" }))).click();
     await page.waitForURL(/\/ru$/);
     assert.equal(await page.locator("html").getAttribute("lang"), "ru");
-    await page.getByRole("heading", { level: 1, name: "Обзор инфраструктуры" }).waitFor();
+    await page.getByRole("heading", { level: 2, name: "Мониторинг" }).waitFor();
+    await page.getByRole("heading", { level: 2, name: "Практическая работа" }).waitFor();
     await accountButton(page).click();
     assert.ok(await page.getByRole("button", { name: "Выйти" }).isVisible());
     await page.keyboard.press("Escape");

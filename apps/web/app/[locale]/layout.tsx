@@ -7,7 +7,7 @@ import { colorScheme, modeCookie, parseMode, parseTheme, themeCookie } from "../
 import "../theme.css";
 import "../globals.css";
 
-export const metadata: Metadata = { title: "Sentinel AI" };
+export const metadata: Metadata = { title: "Nazar" };
 
 export function generateStaticParams() {
   return locales.map((locale) => ({ locale }));

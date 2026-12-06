@@ -1,7 +1,7 @@
 """Untrusted document parser. Runs as a separate, resource-limited Python process.
 
 Invoked as ``python -I knowledge_parse.py <media_type>`` with the file on stdin. It imports
-nothing from Sentinel AI, writes no files, opens no sockets, and prints one JSON object.
+nothing from Nazar, writes no files, opens no sockets, and prints one JSON object.
 Limits are applied before any untrusted byte is read.
 """
 

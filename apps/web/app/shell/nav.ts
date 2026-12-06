@@ -2,7 +2,7 @@ import type { Mode } from "../preferences";
 import type { IconName } from "./Icon";
 
 export type NavId =
-  | "overview" | "alerts" | "monitoring" | "assets" | "topology"
+  | "overview" | "alerts" | "status" | "security" | "operations" | "blue" | "red" | "monitoring" | "assets" | "topology"
   | "siem" | "incidents" | "hunting" | "mitre" | "logs" | "vulns" | "playbooks"
   | "dashboards" | "syslog" | "configs"
   | "scope" | "systems" | "platform"
@@ -10,11 +10,16 @@ export type NavId =
 
 /** `planned` entries have a page that describes the module honestly but no implementation yet. */
 export type NavEntry = { id: NavId; icon: IconName; path: string; planned?: boolean };
-export type NavGroup = { id: "operate" | "infrastructure" | "security" | "ai" | "planned" | "admin"; items: NavEntry[] };
+export type NavGroup = { id: "monitoring" | "practice" | "operate" | "infrastructure" | "security" | "ai" | "planned" | "admin"; items: NavEntry[] };
 
 const entries = {
   overview: { id: "overview", icon: "home", path: "" },
-  alerts: { id: "alerts", icon: "alert", path: "#alerts" },
+  alerts: { id: "alerts", icon: "bell", path: "/alerts" },
+  status: { id: "status", icon: "server", path: "/status" },
+  security: { id: "security", icon: "shield", path: "/security" },
+  operations: { id: "operations", icon: "terminal", path: "/operations" },
+  blue: { id: "blue", icon: "shield", path: "/blue" },
+  red: { id: "red", icon: "target", path: "/red" },
   monitoring: { id: "monitoring", icon: "activity", path: "/monitoring" },
   logs: { id: "logs", icon: "terminal", path: "/logs" },
   assets: { id: "assets", icon: "server", path: "/assets" },
@@ -43,23 +48,30 @@ const entries = {
 export const navEntries: Record<NavId, NavEntry> = entries;
 const pick = (...ids: NavId[]) => ids.map((id) => navEntries[id]);
 
+// Nazar's six directions come first in every mode; the working modules they gather follow.
+const directions: NavGroup[] = [
+  { id: "monitoring", items: pick("overview", "alerts", "status", "security") },
+  { id: "practice", items: pick("operations", "blue", "red") },
+];
+
 export const navigation: Record<Mode, NavGroup[]> = {
   easy: [
-    { id: "operate", items: pick("overview", "alerts", "assets", "logs", "knowledge") },
+    ...directions,
+    { id: "operate", items: pick("assets", "logs", "knowledge") },
     { id: "admin", items: pick("platform") },
   ],
   professional: [
-    { id: "operate", items: pick("overview", "alerts", "monitoring", "logs", "syslog") },
-    { id: "infrastructure", items: pick("assets", "topology", "systems") },
-    { id: "security", items: pick("incidents", "vulns", "playbooks", "scope") },
+    ...directions,
+    { id: "infrastructure", items: pick("assets", "topology", "systems", "monitoring") },
+    { id: "security", items: pick("incidents", "vulns", "playbooks", "scope", "syslog", "logs") },
     { id: "ai", items: pick("knowledge", "aiModels") },
     { id: "planned", items: pick("dashboards", "configs") },
     { id: "admin", items: pick("platform") },
   ],
   expert: [
-    { id: "operate", items: pick("overview", "alerts", "monitoring", "logs", "syslog") },
-    { id: "infrastructure", items: pick("assets", "topology", "systems") },
-    { id: "security", items: pick("incidents", "vulns", "playbooks", "mitre", "scope") },
+    ...directions,
+    { id: "infrastructure", items: pick("assets", "topology", "systems", "monitoring") },
+    { id: "security", items: pick("incidents", "vulns", "playbooks", "mitre", "scope", "syslog", "logs") },
     { id: "ai", items: pick("knowledge", "aiModels") },
     { id: "planned", items: pick("siem", "hunting", "configs", "dashboards", "pentest", "aiShield", "learning", "lab", "agents") },
     { id: "admin", items: pick("platform") },

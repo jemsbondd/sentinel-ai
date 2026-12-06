@@ -47,13 +47,14 @@ async function session(username, viewport = { width: 1440, height: 900 }, colorS
   const problems = [];
   page.on("pageerror", (error) => problems.push("pageerror: " + error.message));
   page.on("console", (message) => { if (message.type() === "error") problems.push("console: " + message.text()); });
-  await page.goto(web + "/en");
+  // The mode-specific dashboards live on Systems status; the home page is the same Nazar launcher in every mode.
+  await page.goto(web + "/en/status");
   await accountButton(page).waitFor();
   return { context, page, problems };
 }
 
 // Theme, and on narrow screens also mode, language and sign-out, live in the account menu of the top bar.
-const accountButton = (page) => page.getByRole("button", { name: /^(Account and display|Hisob va ko‘rinish|Учётная запись и вид):/ });
+const accountButton = (page) => page.getByRole("button", { name: /^(Profile|Profil|Профиль):/ });
 async function viaMenu(page, locator) {
   if (!(await locator.isVisible())) await accountButton(page).click();
   return locator;
@@ -129,11 +130,11 @@ test("no horizontal overflow in any mode across supported resolutions", { skip }
   try {
     for (const mode of ["easy", "professional", "expert"]) {
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto(web + "/en");
+      await page.goto(web + "/en/status");
       await pickMode(page, mode);
       for (const [width, height] of [[320, 700], [375, 812], [768, 1024], [1366, 768], [1920, 1080], [2560, 1440]]) {
         await page.setViewportSize({ width, height });
-        for (const path of ["/en", "/en/assets", "/en/topology", "/en/monitoring"]) {
+        for (const path of ["/en", "/en/status", "/en/alerts", "/en/security", "/en/operations", "/en/blue", "/en/red", "/en/assets", "/en/topology", "/en/monitoring"]) {
           await page.goto(web + path);
           await page.locator("main#main").waitFor();
           assert.ok((await overflow(page)) <= 0, `${mode} ${path} at ${width}px overflows`);
@@ -188,7 +189,7 @@ test("one-click report downloads live data for the signed-in organization only",
     const file = await download;
     assert.match(file.suggestedFilename(), /^sentinel-report-\d{4}-\d{2}-\d{2}\.md$/);
     const text = await (await import("node:fs/promises")).readFile(await file.path(), "utf8");
-    assert.match(text, /# Sentinel AI status report/);
+    assert.match(text, /# Nazar status report/);
     assert.match(text, /simulated/);
   } finally { await context.close(); }
 });
@@ -196,7 +197,7 @@ test("one-click report downloads live data for the signed-in organization only",
 test("Uzbek localization of shell and dashboards", { skip }, async () => {
   const { context, page } = await session("smoke-user");
   try {
-    await page.goto(web + "/uz");
+    await page.goto(web + "/uz/status");
     await (await viaMenu(page, page.getByRole("radio", { name: "Oddiy" }))).click();
     await closeMenu(page);
     await page.getByRole("heading", { level: 1, name: "IT holatingiz bir qarashda" }).waitFor();
@@ -254,6 +255,10 @@ test("the experience mode assigned with the credentials opens at sign-in and is 
     await page.getByLabel("Username").fill("smoke-easy");
     await page.getByLabel("Password").fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
+    // Sign-in lands on the Nazar home; the assigned mode shapes Systems status.
+    await page.waitForURL(web + "/en");
+    await page.getByRole("heading", { level: 1, name: "Nazar", exact: true }).waitFor();
+    await page.goto(web + "/en/status");
     await page.getByRole("heading", { level: 1, name: titles.easy }).waitFor();
     assert.equal((await context.cookies()).find((c) => c.name === "sentinel_mode")?.value, "easy");
     assert.equal(await accountButton(page).locator(".mode-chip").getAttribute("title"), "Easy", "mode shown on the account button");
@@ -267,5 +272,48 @@ test("the experience mode assigned with the credentials opens at sign-in and is 
     await page.getByRole("button", { name: "Sign out" }).click();
     await page.getByRole("link", { name: "Sign in" }).waitFor();
     assert.equal((await context.cookies()).find((c) => c.name === "sentinel_mode"), undefined);
+  } finally { await context.close(); }
+});
+
+test("Nazar home: two columns, six cards, each opens its page and leads back home", { skip }, async () => {
+  const { context, page, problems } = await session("smoke-user");
+  try {
+    await page.goto(web + "/uz");
+    await page.getByRole("heading", { level: 1, name: "Nazar", exact: true }).waitFor();
+    const columns = page.locator(".home-column");
+    assert.equal(await columns.count(), 2);
+    assert.deepEqual(await columns.locator("h2").allTextContents(), ["Monitoring", "Amaliy ishlar"]);
+    assert.equal(await page.locator(".home-card").count(), 6);
+    const cards = [
+      ["Ogohlantirishlar", "/uz/alerts"], ["Tizimlar holati", "/uz/status"], ["Kiberxavfsizlik", "/uz/security"],
+      ["Tizimlarni boshqarish", "/uz/operations"], ["Blue Team", "/uz/blue"], ["Red Team", "/uz/red"],
+    ];
+    for (const [title, path] of cards) {
+      await page.goto(web + "/uz");
+      await page.locator(".home-card").filter({ hasText: title }).click();
+      await page.waitForURL(web + path);
+      const crumbs = page.getByRole("navigation", { name: "Bosh sahifa" });
+      await crumbs.waitFor();
+      assert.ok((await crumbs.textContent()).includes(title), `breadcrumb names ${title}`);
+      await crumbs.getByRole("link", { name: "Bosh sahifa" }).click();
+      await page.waitForURL(web + "/uz");
+    }
+    // Existing modules are reached through the new navigation and show which direction they belong to.
+    await page.goto(web + "/uz/status");
+    await page.locator(".direction-tail").getByRole("link", { name: /Aktivlar inventari/ }).click();
+    await page.waitForURL(/\/uz\/assets$/);
+    assert.ok((await page.getByRole("navigation", { name: "Bosh sahifa" }).textContent()).includes("Tizimlar holati"));
+    // Phone: every card visible without horizontal scrolling, columns stacked.
+    await page.setViewportSize({ width: 360, height: 760 });
+    await page.goto(web + "/uz");
+    await page.getByRole("heading", { level: 1, name: "Nazar", exact: true }).waitFor();
+    assert.ok((await overflow(page)) <= 0, "home overflows at 360px");
+    const boxes = await page.locator(".home-column").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
+    assert.ok(boxes[1] > boxes[0], "columns stack on phones");
+    for (const card of await page.locator(".home-card").all()) {
+      const box = await card.boundingBox();
+      assert.ok(box && box.x >= 0 && box.x + box.width <= 360, "card inside the viewport");
+    }
+    assert.deepEqual(problems, []);
   } finally { await context.close(); }
 });

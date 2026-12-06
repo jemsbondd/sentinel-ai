@@ -1,4 +1,4 @@
-# Sentinel AI V4: intelligence, authorized assessment and AI protection (design)
+# Nazar V4: intelligence, authorized assessment and AI protection (design)
 
 Status: **design document**. Only the AI Gateway, Knowledge Center and RAG are implemented; see
 [AI_KNOWLEDGE.md](AI_KNOWLEDGE.md) and [CAPABILITY_MATRIX.md](CAPABILITY_MATRIX.md). This document

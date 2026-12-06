@@ -1,4 +1,4 @@
-# Instructions for coding agents — Sentinel AI
+# Instructions for coding agents — Nazar
 
 Read docs/MASTER_PLAN.md before planning or editing. Treat it as the project baseline; ask the owner before changing scope, security or spending assumptions.
 

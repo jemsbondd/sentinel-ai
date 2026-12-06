@@ -1,4 +1,4 @@
-# Sentinel AI — Master Product & Engineering Plan
+# Nazar — Master Product & Engineering Plan
 Status: planning baseline, 2026-11. Owner: solo founder. Repository: jemsbondd/sentinel-ai.
 
 ## Mission
@@ -84,7 +84,7 @@ Requested by the owner; delivered one stacked draft PR per step, in this order:
 5. **Model training (Expert mode)**: curate datasets from the knowledge base, define local Ollama model
    variants and evaluations. Runs locally; no GPU or cloud is bought or rented without approval.
 6. Finish every panel still marked *planned*, one by one.
-7. **Security review and authorized self-pentest** of Sentinel AI in the lab stack.
+7. **Security review and authorized self-pentest** of Nazar in the lab stack.
    - Covers authentication, tenant isolation, CSRF, SSRF, injection, rate limits and container hardening.
    - Ends with a findings report, fixes and regression tests.
 8. **Telegram bot** with easy / professional / expert answer modes.
