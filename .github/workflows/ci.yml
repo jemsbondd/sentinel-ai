@@ -98,13 +98,16 @@ jobs:
           done
           # An account issued with an assigned experience mode (checked by experience.mjs).
           printf '%s\n' "$SMOKE_PASSWORD" | docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts create-user smoke-easy --password-stdin --mode easy
+          # A platform operator; the flag can only be granted from the server CLI.
+          printf '%s\n' "$SMOKE_PASSWORD" | docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts create-user smoke-operator --password-stdin
+          docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts grant-operator smoke-operator
           npm --prefix apps/web run test:smoke
           docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-one smoke-user admin
           docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-two smoke-user-other admin
           docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-one smoke-viewer viewer
           docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-one smoke-approver admin
           docker compose --env-file .env -f infra/docker/compose.yaml exec -T api python -m sentinel_api.accounts assign-membership lab-one smoke-easy viewer
-          export SMOKE_EASY=1
+          export SMOKE_EASY=1 SMOKE_OPERATOR=1
           node --test apps/web/scripts/inventory-smoke.mjs
           node --test apps/web/scripts/monitoring-smoke.mjs
           node --test apps/web/scripts/collector-smoke.mjs
@@ -122,6 +125,7 @@ jobs:
           node --test apps/web/scripts/logs-smoke.mjs
           node --test apps/web/scripts/scope-smoke.mjs
           node --test apps/web/scripts/secops-smoke.mjs
+          node --test apps/web/scripts/platform-smoke.mjs
           # Real UDP/TCP to the receiver on 127.0.0.1:5514. Through the published port the receiver sees the
           # gateway of the compose ingest network as the sender, so that is the address the test registers.
           syslog_container="$(docker compose --env-file .env -f infra/docker/compose.yaml ps -q syslog)"

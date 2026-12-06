@@ -14,7 +14,7 @@ const en = {
     notificationsEmpty: "No open alerts.", notificationsNote: "Shows open monitoring alerts only.", acknowledged: "acknowledged",
     roles: { admin: "Admin", viewer: "Viewer" },
     roleNote: "Your role is enforced by the server and does not change with the experience mode.",
-    account: "Account and display", language: "Language", signOut: "Sign out", signIn: "Sign in", pending: "Please wait…",
+    account: "Account and display", changePassword: "Change password", language: "Language", signOut: "Sign out", signIn: "Sign in", pending: "Please wait…",
   },
   modes: {
     easy: { name: "Easy", short: "Easy", hint: "Plain-language overview for owners and managers" },
@@ -31,9 +31,9 @@ const en = {
     siem: "SIEM events", incidents: "Incidents", hunting: "Threat hunting", mitre: "MITRE ATT&CK", logs: "Activity log",
     vulns: "Vulnerabilities", playbooks: "Response playbooks", dashboards: "Custom dashboards", syslog: "Syslog", configs: "Configuration history",
     knowledge: "AI Knowledge Center", aiModels: "AI Model Manager", pentest: "Pentest Center", aiShield: "AI Security Shield",
-    learning: "Continuous Learning", lab: "Security Lab", agents: "AI Agent Manager", scope: "Scope Manager",
+    learning: "Continuous Learning", lab: "Security Lab", agents: "AI Agent Manager", scope: "Scope Manager", systems: "Systems", platform: "Platform administration",
   },
-  navGroups: { operate: "Operate", infrastructure: "Infrastructure", security: "Security", ai: "AI", planned: "Planned modules" },
+  navGroups: { operate: "Operate", infrastructure: "Infrastructure", security: "Security", ai: "AI", planned: "Planned modules", admin: "Platform" },
   copilot: {
     title: "AI Copilot", close: "Close AI Copilot", status: "The assistant is not connected yet. No question is sent anywhere and nothing is analysed.",
     providers: "Provider routing", local: "Local model (Ollama)", external: "External AI API", hybrid: "Hybrid routing",
@@ -187,7 +187,7 @@ const uz: Copy = {
     notificationsEmpty: "Ochiq ogohlantirish yo‘q.", notificationsNote: "Faqat ochiq monitoring ogohlantirishlari ko‘rsatiladi.", acknowledged: "tasdiqlangan",
     roles: { admin: "Administrator", viewer: "Kuzatuvchi" },
     roleNote: "Rolingiz serverda tekshiriladi va tajriba rejimiga bog‘liq emas.",
-    account: "Hisob va ko‘rinish", language: "Til", signOut: "Chiqish", signIn: "Kirish", pending: "Kutilmoqda…",
+    account: "Hisob va ko‘rinish", changePassword: "Parolni almashtirish", language: "Til", signOut: "Chiqish", signIn: "Kirish", pending: "Kutilmoqda…",
   },
   modes: {
     easy: { name: "Oddiy", short: "Oddiy", hint: "Rahbarlar va egalar uchun sodda ko‘rinish" },
@@ -204,9 +204,9 @@ const uz: Copy = {
     siem: "SIEM hodisalari", incidents: "Insidentlar", hunting: "Tahdid ovi", mitre: "MITRE ATT&CK", logs: "Faoliyat logi",
     vulns: "Zaifliklar", playbooks: "Javob ssenariylari", dashboards: "Maxsus panellar", syslog: "Syslog", configs: "Konfiguratsiya tarixi",
     knowledge: "AI bilimlar markazi", aiModels: "AI modellar boshqaruvi", pentest: "Pentest markazi", aiShield: "AI xavfsizlik qalqoni",
-    learning: "Uzluksiz o‘rganish", lab: "Xavfsizlik laboratoriyasi", agents: "AI agentlar boshqaruvi", scope: "Ruxsat doirasi",
+    learning: "Uzluksiz o‘rganish", lab: "Xavfsizlik laboratoriyasi", agents: "AI agentlar boshqaruvi", scope: "Ruxsat doirasi", systems: "Tizimlar", platform: "Platforma boshqaruvi",
   },
-  navGroups: { operate: "Boshqaruv", infrastructure: "Infratuzilma", security: "Xavfsizlik", ai: "AI", planned: "Rejalashtirilgan modullar" },
+  navGroups: { operate: "Boshqaruv", infrastructure: "Infratuzilma", security: "Xavfsizlik", ai: "AI", planned: "Rejalashtirilgan modullar", admin: "Platforma" },
   copilot: {
     title: "AI Copilot", close: "AI Copilotni yopish", status: "Yordamchi hali ulanmagan. Hech qanday savol yuborilmaydi va hech narsa tahlil qilinmaydi.",
     providers: "Provayder yo‘naltirish", local: "Mahalliy model (Ollama)", external: "Tashqi AI API", hybrid: "Gibrid yo‘naltirish",
@@ -358,7 +358,7 @@ const ru: Copy = {
     notificationsEmpty: "Открытых оповещений нет.", notificationsNote: "Показываются только открытые оповещения мониторинга.", acknowledged: "подтверждено",
     roles: { admin: "Администратор", viewer: "Наблюдатель" },
     roleNote: "Роль проверяется на сервере и не зависит от режима работы.",
-    account: "Учётная запись и вид", language: "Язык", signOut: "Выйти", signIn: "Войти", pending: "Подождите…",
+    account: "Учётная запись и вид", changePassword: "Сменить пароль", language: "Язык", signOut: "Выйти", signIn: "Войти", pending: "Подождите…",
   },
   modes: {
     easy: { name: "Простой", short: "Простой", hint: "Понятный обзор для владельцев и руководителей" },
@@ -375,9 +375,9 @@ const ru: Copy = {
     siem: "События SIEM", incidents: "Инциденты", hunting: "Поиск угроз", mitre: "MITRE ATT&CK", logs: "Журнал действий",
     vulns: "Уязвимости", playbooks: "Сценарии реагирования", dashboards: "Свои панели", syslog: "Syslog", configs: "История конфигураций",
     knowledge: "Центр знаний AI", aiModels: "Управление моделями AI", pentest: "Центр пентеста", aiShield: "Защита AI",
-    learning: "Непрерывное обучение", lab: "Лаборатория безопасности", agents: "Управление агентами AI", scope: "Область разрешений",
+    learning: "Непрерывное обучение", lab: "Лаборатория безопасности", agents: "Управление агентами AI", scope: "Область разрешений", systems: "Системы", platform: "Администрирование платформы",
   },
-  navGroups: { operate: "Управление", infrastructure: "Инфраструктура", security: "Безопасность", ai: "AI", planned: "Запланированные модули" },
+  navGroups: { operate: "Управление", infrastructure: "Инфраструктура", security: "Безопасность", ai: "AI", planned: "Запланированные модули", admin: "Платформа" },
   copilot: {
     title: "AI Copilot", close: "Закрыть AI Copilot", status: "Ассистент ещё не подключён. Вопросы никуда не отправляются и ничего не анализируется.",
     providers: "Маршрутизация провайдеров", local: "Локальная модель (Ollama)", external: "Внешний AI API", hybrid: "Гибридная маршрутизация",

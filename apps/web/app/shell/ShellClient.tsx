@@ -16,7 +16,8 @@ export type ShellNavGroup = { id: string; label: string; items: ShellNavItem[] }
 export type ShellNotification = { id: string; name: string; age: string; acknowledged: boolean };
 export type ShellProps = {
   locale: Locale; mode: Mode; theme: Theme; groups: ShellNavGroup[];
-  account: { username?: string; unavailable?: boolean } | null; role: "admin" | "viewer" | null;
+  account: { username?: string; unavailable?: boolean; platform_operator?: boolean; password_change_required?: boolean } | null;
+  role: "admin" | "viewer" | null;
   health: { api: "up" | "degraded" | "down"; detail: string };
   notifications: ShellNotification[] | null; notificationCount: number;
   signOut: () => Promise<void>; children: ReactNode;
@@ -64,6 +65,12 @@ export function ShellClient(props: ShellProps) {
   const [recent, setRecent] = useState<string[]>([]);
   const [fullscreen, setFullscreen] = useState(false);
   const [canFullscreen, setCanFullscreen] = useState(false);
+
+  // A one-time password only opens the password form; the API refuses every other request until it is changed.
+  const mustChange = Boolean(account?.password_change_required);
+  useEffect(() => {
+    if (mustChange && !pathname.endsWith("/account/password")) router.replace(`/${locale}/account/password`);
+  }, [mustChange, pathname, router, locale]);
 
   // Client-only preferences are read after mount so server and client markup match on first render.
   useEffect(() => {
@@ -291,6 +298,7 @@ function AccountMenu({ locale, mode, theme, account, role, signOut, onMode, onTh
               {themes.map((value) => <option key={value} value={value}>{t.themes[value]}</option>)}
             </select>
           </label>
+          <Link className="menu-link" href={`/${locale}/account/password`}>{t.shell.changePassword}</Link>
           <form action={signOut} className="menu-signout">
             <Submit label={t.shell.signOut} pending={t.shell.pending} className="btn" />
           </form>

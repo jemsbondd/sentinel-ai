@@ -62,6 +62,17 @@ def set_mode(username: str, mode: str) -> None:
         raise ValueError("Account does not exist.")
 
 
+def set_operator(username: str, enabled: bool) -> None:
+    """Platform operators manage every organization. Granted only here, on the server, never via the API."""
+    with connect_postgres() as connection:
+        changed = connection.execute(
+            "UPDATE local_accounts SET platform_operator = %s WHERE username = %s",
+            (enabled, normalize_username(username)),
+        ).rowcount
+    if not changed:
+        raise ValueError("Account does not exist.")
+
+
 def assign_membership(slug: str, username: str, role: str) -> None:
     if not valid_username(slug):
         raise ValueError("Invalid organization slug.")
@@ -100,6 +111,8 @@ def main() -> None:
         default="professional",
         help="Experience mode opened at sign-in (display only; the role decides permissions).",
     )
+    for name in ("grant-operator", "revoke-operator"):
+        commands.add_parser(name).add_argument("username")
     mode = commands.add_parser("set-mode")
     mode.add_argument("username")
     mode.add_argument("mode", choices=MODES)
@@ -111,6 +124,13 @@ def main() -> None:
 
     if args.command == "migrate":
         migrate()
+        return
+
+    if args.command in ("grant-operator", "revoke-operator"):
+        try:
+            set_operator(args.username, args.command == "grant-operator")
+        except ValueError as error:
+            parser.error(str(error))
         return
 
     if args.command == "set-mode":

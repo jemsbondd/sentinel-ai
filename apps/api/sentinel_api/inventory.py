@@ -29,6 +29,9 @@ class Membership(BaseModel):
 
 
 def membership(user: Annotated[Account, Depends(account)]) -> Membership:
+    if user.password_change_required:
+        # A one-time password only opens the password-change form, never organization data.
+        raise HTTPException(403, {"code": "password_change_required"})
     try:
         with connect_postgres() as connection:
             row = connection.execute(

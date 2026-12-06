@@ -47,7 +47,11 @@ export async function hasSessionCookie() {
   return Boolean((await cookies()).get(cookieName)?.value);
 }
 
-export const currentSession = cache(async (): Promise<{ username?: string; unavailable?: boolean } | null> => {
+export type SessionAccount = {
+  username?: string; unavailable?: boolean; mode?: string; platform_operator?: boolean; password_change_required?: boolean;
+};
+
+export const currentSession = cache(async (): Promise<SessionAccount | null> => {
   const token = (await cookies()).get(cookieName)?.value;
   if (!token) return null;
   const response = await request("me", { headers: authorization(token) });
@@ -78,7 +82,7 @@ export async function signIn(locale: Locale, form: FormData) {
     redirect(`/${locale}/sign-in?error=${error}`);
   }
 
-  const { access_token, expires_in, mode } = await response.json();
+  const { access_token, expires_in, mode, password_change_required } = await response.json();
   const store = await cookies();
   // The experience mode assigned with the credentials opens at sign-in, unless this browser already chose one.
   if (isMode(mode) && !store.get(modeCookie)?.value) {
@@ -91,7 +95,39 @@ export async function signIn(locale: Locale, form: FormData) {
     path: "/",
     maxAge: expires_in,
   });
-  redirect(`/${locale}`);
+  // A one-time password issued by an operator opens only the password form.
+  redirect(password_change_required ? `/${locale}/account/password` : `/${locale}`);
+}
+
+export type PasswordState = { code?: string; done?: boolean };
+
+export async function changePassword(locale: Locale, _state: PasswordState, form: FormData): Promise<PasswordState> {
+  "use server";
+  if (!(await requestOrigin())) return { code: "error" };
+  const current = form.get("current_password");
+  const next = form.get("new_password");
+  const confirm = form.get("confirm_password");
+  if (typeof current !== "string" || typeof next !== "string" || typeof confirm !== "string") return { code: "invalid" };
+  if (next !== confirm) return { code: "mismatch" };
+  if (next.length < 12 || next.length > 256 || !current || current.length > 256) return { code: "invalid" };
+  const token = (await cookies()).get(cookieName)?.value;
+  if (!token) redirect(`/${locale}/sign-in`);
+  const response = await request("password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authorization(token) },
+    body: JSON.stringify({ current_password: current, new_password: next }),
+  });
+  if (response?.status === 204) return { done: true };
+  if (response?.status === 401) redirect(`/${locale}/sign-in`);
+  if (response?.status === 429) return { code: "limited" };
+  if (response?.status === 422 || response?.status === 403) {
+    try {
+      const code = (await response.json())?.detail?.code;
+      if (code === "wrong_password" || code === "same_password") return { code };
+    } catch { /* fall through */ }
+    return { code: "invalid" };
+  }
+  return { code: "error" };
 }
 
 export async function signOut(locale: Locale) {

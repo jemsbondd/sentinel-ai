@@ -8,6 +8,9 @@ Last updated with the Stage 1 QA audit (`qa/full-platform-audit`); defect detail
 | Identity | Local accounts, Redis sessions, httpOnly cookie | Tested | Sprint 1 |
 | Identity | Organization membership, admin/viewer RBAC, tenant isolation | Tested | Enforced in API |
 | Identity | Experience-mode independence from RBAC | Tested | `experience.mjs` viewer test |
+| Identity | Platform operators (CLI-granted): organizations, accounts, one-time passwords with forced change, disable / reset ending all sessions, platform audit | Tested | `PLATFORM_ADMIN.md`, `platform-smoke.mjs` |
+| Identity | Systems and projects assigned to organizations (web apps, networks, servers) | Tested | Target registry for later web testing / red team |
+| Identity | Self-service password change, ends other sessions | Tested | Account menu |
 | Inventory | Asset CRUD, search, filters, history | Tested | |
 | Inventory | Audit trail of manual asset changes | Tested | `/inventory/audit`, admin only |
 | Ops | Activity log per organization: live page, filters, rotation, admin delete with reset audit | Tested | `ACTIVITY_LOG.md`, `logs-smoke.mjs` |
