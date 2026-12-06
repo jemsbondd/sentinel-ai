@@ -179,6 +179,9 @@ class DispatchTests(unittest.TestCase):
         patcher = mock.patch.object(bot, "counted", return_value=True)
         patcher.start()
         self.addCleanup(patcher.stop)
+        remembered = mock.patch.object(bot, "remembered_language", return_value=None)
+        remembered.start()
+        self.addCleanup(remembered.stop)
 
     def texts(self):
         return [p["text"] for m, p in self.api.sent if m == "sendMessage"]
@@ -404,6 +407,128 @@ class RouteTests(unittest.TestCase):
         for bad in ({"mode": "root"}, {"locale": "de"}, {"chat_id": 1}):
             with self.assertRaises(ValidationError):
                 telegram.SettingsInput(**bad)
+
+
+class LanguageTests(unittest.TestCase):
+    """Everyone can use the bot in Uzbek, Russian or English, linked or not."""
+
+    def setUp(self):
+        self.api = FakeApi()
+        self.bot = bot.Bot(self.api)
+        for name, value in (("counted", True), ("remembered_language", None)):
+            patcher = mock.patch.object(bot, name, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def sent(self):
+        return [p for m, p in self.api.sent if m == "sendMessage"]
+
+    def test_start_offers_three_languages(self):
+        with (
+            mock.patch.object(bot, "connect_postgres"),
+            mock.patch.object(bot, "linked_chat", return_value=None),
+        ):
+            self.bot.handle(
+                {
+                    "message": {
+                        "chat": {"id": 5, "type": "private"},
+                        "from": {"language_code": "ru"},
+                        "text": "/start",
+                    }
+                }
+            )
+        message = self.sent()[0]
+        self.assertTrue(message["text"].startswith(bot.T["ru"]["welcome"]))
+        buttons = message["reply_markup"]["inline_keyboard"][0]
+        self.assertEqual(
+            [b["callback_data"] for b in buttons], ["w:uz", "w:ru", "w:en"]
+        )
+
+    def test_choosing_a_language_before_linking(self):
+        with (
+            mock.patch.object(bot, "connect_postgres"),
+            mock.patch.object(bot, "linked_chat", return_value=None),
+            mock.patch.object(bot, "remember_language") as remember,
+        ):
+            self.bot.handle(
+                {
+                    "callback_query": {
+                        "id": "q",
+                        "data": "w:en",
+                        "from": {"language_code": "uz"},
+                        "message": {"chat": {"id": 5, "type": "private"}},
+                    }
+                }
+            )
+            remember.assert_called_once_with(5, "en")
+        self.assertEqual(self.sent()[0]["text"], bot.T["en"]["welcome"])
+
+    def test_remembered_language_wins(self):
+        with (
+            mock.patch.object(bot, "connect_postgres"),
+            mock.patch.object(bot, "linked_chat", return_value=None),
+            mock.patch.object(bot, "remembered_language", return_value="en"),
+        ):
+            self.bot.handle(
+                {
+                    "message": {
+                        "chat": {"id": 5, "type": "private"},
+                        "from": {"language_code": "uz"},
+                        "text": "/status",
+                    }
+                }
+            )
+        self.assertEqual(self.sent()[0]["text"], bot.T["en"]["not_linked"])
+
+    def test_language_command_for_linked_chat(self):
+        link = {
+            "chat_id": 5,
+            "locale": "uz",
+            "mode": "easy",
+            "account_id": "a",
+            "username": "u",
+            "org_id": "o",
+            "notify": True,
+        }
+        for command in ("/til", "/language", "/lang"):
+            self.api.sent.clear()
+            with (
+                mock.patch.object(bot, "connect_postgres"),
+                mock.patch.object(bot, "linked_chat", return_value=link),
+            ):
+                self.bot.handle(
+                    {
+                        "message": {
+                            "chat": {"id": 5, "type": "private"},
+                            "from": {},
+                            "text": command,
+                        }
+                    }
+                )
+            buttons = self.sent()[0]["reply_markup"]["inline_keyboard"][0]
+            self.assertEqual(
+                [b["callback_data"] for b in buttons], ["l:uz", "l:ru", "l:en"]
+            )
+            self.assertTrue(buttons[0]["text"].startswith("● "))
+
+    def test_menu_has_language_button(self):
+        for locale in ("uz", "ru", "en"):
+            rows = bot.menu(locale)["inline_keyboard"]
+            self.assertIn(
+                "v:language", [b["callback_data"] for row in rows for b in row]
+            )
+
+    def test_commands_registered_in_each_language(self):
+        api = FakeApi()
+        bot.register_commands(api)
+        calls = [p for m, p in api.sent if m == "setMyCommands"]
+        self.assertEqual(
+            [c.get("language_code") for c in calls], ["uz", "ru", "en", None]
+        )
+        self.assertEqual(
+            calls[1]["commands"][0], {"command": "status", "description": "Состояние"}
+        )
+        self.assertIn("language", [c["command"] for c in calls[0]["commands"]])
 
 
 if __name__ == "__main__":

@@ -574,7 +574,7 @@ T = {
         },
     },
 }
-LANGUAGE_NAMES = {"uz": "O‘zbekcha", "ru": "Русский", "en": "English"}
+LANGUAGE_NAMES = {"uz": "🇺🇿 O‘zbekcha", "ru": "🇷🇺 Русский", "en": "🇬🇧 English"}
 SEV_MARK = {"critical": "🟥", "high": "🟧", "medium": "🟨", "low": "🟦"}
 
 
@@ -592,6 +592,70 @@ def when(value: datetime, tz: ZoneInfo | None = None) -> str:
 
 def esc(value) -> str:
     return html.escape(str(value), quote=False)
+
+
+CHOOSE_LANGUAGE = "🌐 Tilni tanlang · Выберите язык · Choose a language"
+COMMAND_TEXT = {
+    "uz": {
+        "status": "Holat",
+        "alerts": "Ogohlantirishlar",
+        "incidents": "Hodisalar",
+        "vulns": "Zaifliklar",
+        "settings": "Sozlamalar",
+        "language": "Tilni o‘zgartirish",
+        "help": "Yordam va menyu",
+    },
+    "ru": {
+        "status": "Состояние",
+        "alerts": "Оповещения",
+        "incidents": "Инциденты",
+        "vulns": "Уязвимости",
+        "settings": "Настройки",
+        "language": "Сменить язык",
+        "help": "Помощь и меню",
+    },
+    "en": {
+        "status": "Status",
+        "alerts": "Alerts",
+        "incidents": "Incidents",
+        "vulns": "Vulnerabilities",
+        "settings": "Settings",
+        "language": "Change language",
+        "help": "Help and menu",
+    },
+}
+
+
+def language_keyboard(prefix: str, current: str | None = None) -> dict:
+    """Three language buttons; prefix 'l' changes a linked chat, 'w' re-greets a chat that is not linked yet."""
+    return {
+        "inline_keyboard": [
+            [
+                {
+                    "text": ("● " if code == current else "") + LANGUAGE_NAMES[code],
+                    "callback_data": f"{prefix}:{code}",
+                }
+                for code in LOCALES
+            ]
+        ]
+    }
+
+
+def remembered_language(chat_id: int) -> str | None:
+    try:
+        with connect_redis() as client:
+            value = client.get(f"nazar:tg-lang:{chat_id}")
+    except RedisError:
+        return None
+    return value if value in LOCALES else None
+
+
+def remember_language(chat_id: int, locale: str) -> None:
+    try:
+        with connect_redis() as client:
+            client.set(f"nazar:tg-lang:{chat_id}", locale, ex=30 * 86400)
+    except RedisError:
+        pass
 
 
 def language_of(code: str | None) -> str:
@@ -786,7 +850,13 @@ def menu(locale: str) -> dict:
         "inline_keyboard": [
             [button("b_status", "v:status"), button("b_alerts", "v:alerts")],
             [button("b_incidents", "v:incidents"), button("b_vulns", "v:vulns")],
-            [button("b_settings", "v:settings")],
+            [
+                button("b_settings", "v:settings"),
+                {
+                    "text": "🌐 O‘zbekcha · Русский · English",
+                    "callback_data": "v:language",
+                },
+            ],
         ]
     }
 
@@ -858,6 +928,10 @@ COMMANDS = {
     "settings": "settings",
     "menu": "menu",
     "help": "menu",
+    "language": "language",
+    "lang": "language",
+    "til": "language",
+    "yazyk": "language",
 }
 
 # ---------- Telegram transport ----------
@@ -981,7 +1055,9 @@ class Bot:
         chat_id = chat.get("id")
         if not isinstance(chat_id, int):
             return
-        fallback = language_of(sender.get("language_code"))
+        fallback = remembered_language(chat_id) or language_of(
+            sender.get("language_code")
+        )
         if chat.get("type") != "private":
             self.send(chat_id, T[fallback]["private_only"])
             return
@@ -993,8 +1069,16 @@ class Bot:
                 link = linked_chat(connection, chat_id)
                 if text is not None:
                     command, argument = parse(text)
-                    if command == "start" and not argument and not link:
-                        self.send(chat_id, T[fallback]["welcome"])
+                    if (
+                        command in ("start", "language", "lang", "til", "yazyk")
+                        and not argument
+                        and not link
+                    ):
+                        self.send(
+                            chat_id,
+                            T[fallback]["welcome"] + "\n\n" + CHOOSE_LANGUAGE,
+                            language_keyboard("w", fallback),
+                        )
                     elif command in ("start", "link") and argument:
                         self.link(connection, chat_id, argument, fallback)
                     elif not link:
@@ -1008,10 +1092,16 @@ class Bot:
                             ),
                         )
                     return
+                kind, _, value = (data or "").partition(":")
+                if not link and kind == "w" and value in LOCALES:
+                    remember_language(chat_id, value)
+                    self.send(
+                        chat_id, T[value]["welcome"], language_keyboard("w", value)
+                    )
+                    return
                 if not link:
                     self.send(chat_id, T[fallback]["not_linked"])
                     return
-                kind, _, value = (data or "").partition(":")
                 if kind == "v":
                     self.view(connection, link, value)
                 elif kind in ("m", "l", "n", "a", "y"):
@@ -1059,6 +1149,9 @@ class Bot:
     def view(self, connection, link: dict, what: str) -> None:
         locale, mode, chat_id = link["locale"], link["mode"], link["chat_id"]
         t = T[locale]
+        if what == "language":
+            self.send(chat_id, CHOOSE_LANGUAGE, language_keyboard("l", locale))
+            return
         if what == "settings":
             self.send(
                 chat_id,
@@ -1509,6 +1602,32 @@ def attack_messages(client, connection, link: dict, events: list) -> list[str]:
     return out
 
 
+def register_commands(api) -> None:
+    """The command menu in the user's own Telegram language (uz/ru/en), and a three-language default."""
+    order = ("status", "alerts", "incidents", "vulns", "settings", "language", "help")
+    for locale in LOCALES:
+        commands = [
+            {"command": c, "description": COMMAND_TEXT[locale][c]} for c in order
+        ]
+        try:
+            api.call("setMyCommands", {"commands": commands, "language_code": locale})
+        except TelegramError as error:
+            log(f"setMyCommands {locale} failed ({error})")
+    default = [
+        {
+            "command": c,
+            "description": " · ".join(
+                COMMAND_TEXT[loc][c] for loc in ("uz", "ru", "en")
+            )[:256],
+        }
+        for c in order
+    ]
+    try:
+        api.call("setMyCommands", {"commands": default})
+    except TelegramError as error:
+        log(f"setMyCommands failed ({error})")
+
+
 def heartbeat(username: str | None) -> None:
     path = os.getenv("WORKER_HEARTBEAT_FILE")
     if path:
@@ -1548,30 +1667,7 @@ def main() -> None:
             heartbeat(None)
             time.sleep(15)
     log(f"started as @{username}")
-    api.call(
-        "setMyCommands",
-        {
-            "commands": [
-                {"command": "status", "description": "Holat · Состояние · Status"},
-                {
-                    "command": "alerts",
-                    "description": "Ogohlantirishlar · Оповещения · Alerts",
-                },
-                {
-                    "command": "incidents",
-                    "description": "Hodisalar · Инциденты · Incidents",
-                },
-                {
-                    "command": "vulns",
-                    "description": "Zaifliklar · Уязвимости · Vulnerabilities",
-                },
-                {
-                    "command": "settings",
-                    "description": "Sozlamalar · Настройки · Settings",
-                },
-            ]
-        },
-    )
+    register_commands(api)
     bot = Bot(api)
     offset = None
     last_notify = 0.0

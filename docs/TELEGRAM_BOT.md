@@ -126,3 +126,13 @@ How the alerts behave:
   their recoveries and restarts; the default), *hammasi* (also CPU, licences, logins and configuration changes)
   and *o‘chiq*.
 - Server metrics from Prometheus (CPU, RAM, disk, unreachable) are still reported separately, as before.
+
+## Languages
+
+The bot speaks Uzbek, Russian and English, and anyone can switch the language at any time:
+- **Before linking:** `/start` greets the user in their Telegram app's language and shows
+  🇺🇿 O‘zbekcha / 🇷🇺 Русский / 🇬🇧 English buttons. The choice is remembered for 30 days (Redis, chat id only).
+- **After linking:** use `/til` (also `/language`, `/lang`), the 🌐 button in the menu, or *Sozlamalar*. The
+  language is stored on the link, and every message and alert uses it.
+- The command menu (`/` in Telegram) is registered per language (`setMyCommands` with `language_code`), so
+  each user sees it in their own app language. Other app languages see the three-language default.
