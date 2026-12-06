@@ -26,7 +26,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import psycopg
 from redis.exceptions import RedisError
 
-from . import metrics
+from . import attacks, metrics, system_events
 from .activity import write_event
 from .credentials import digest
 from .storage import connect_postgres, connect_redis
@@ -45,6 +45,12 @@ NOTIFY_EVERY = 30
 LINK_ATTEMPTS = 5
 MESSAGES_PER_MINUTE = 30
 MODES = ("easy", "professional", "expert")
+ATTACK_LEVELS = ("critical", "high", "all", "off")
+SYSTEM_LEVELS = ("important", "all", "off")
+SYSTEM_FLAP_SECONDS = 1800
+SYSTEM_PROBLEM_MEMORY = 7 * 86400
+ATTACK_MESSAGES_PER_ROUND = 10
+ATTACK_REPEAT_SECONDS = 600
 LOCALES = ("uz", "ru", "en")
 
 # ---------- texts ----------
@@ -119,6 +125,90 @@ T = {
             "in_progress": "jarayonda",
         },
         "reviewed": "ko‘rilgan",
+        "atk_title": "{icon} {vendor} HUJUM OGOHLANTIRISHI",
+        "atk_device": "🧱 Qurilma",
+        "sys_title": "⚙️ {vendor}TIZIM HOLATI",
+        "sys_event": "🏷 Hodisa",
+        "sys_state": "Holat",
+        "sys_tip": "💡 Tavsiya",
+        "sys_states": {
+            "problem": "Muammo",
+            "recovered": "Tiklandi",
+            "info": "Ma’lumot",
+        },
+        "sys_lasted": "{d} davom etdi",
+        "sys_cats": {
+            "ha": "HA / klaster almashuvi",
+            "vpn": "VPN tunnel",
+            "routing": "Marshrutlash qo‘shnisi (BGP/OSPF)",
+            "power": "Quvvat bloki / UPS",
+            "fan": "Ventilyator",
+            "temperature": "Harorat",
+            "disk": "Disk / saqlash",
+            "memory": "Xotira",
+            "cpu": "Protsessor (CPU)",
+            "link": "Interfeys / aloqa",
+            "reboot": "Qayta yuklanish",
+            "license": "Litsenziya / sertifikat",
+            "auth": "Administrator kirishi",
+            "config": "Konfiguratsiya o‘zgarishi",
+            "other": "Qurilmaning jiddiy xabari",
+        },
+        "sys_tips": {
+            "ha": "Qaysi a’zo faol bo‘lganini va almashuv sababini (aloqa, monitoring) tekshiring.",
+            "vpn": "Qarshi tomon manzili, internet kanali va IKE/IPsec sozlamalari mosligini tekshiring.",
+            "routing": "Qo‘shni qurilma va oradagi kanalni tekshiring; marshrutlar boshqa yo‘lga o‘tganini kuzating.",
+            "power": "Quvvat kabeli, rozetka va UPS holatini tekshiring; zaxira blok ishlayotganiga ishonch hosil qiling.",
+            "fan": "Ventilyatorni almashtirishni rejalashtiring; harorat ko‘tarilishini kuzating.",
+            "temperature": "Xona sovutilishi va havo oqimini tekshiring; qurilma o‘zini o‘chirishi mumkin.",
+            "disk": "Disk holati va bo‘sh joyni tekshiring; zaxira nusxa borligiga ishonch hosil qiling.",
+            "memory": "Yuklamani kamaytiring (sessiyalar, UTM profillari); muammo takrorlansa xotirani oshirish kerak.",
+            "cpu": "Yuqori yuklama sababini toping (trafik, hujum, jarayon).",
+            "link": "Kabel, kommutator porti va qarshi tomondagi qurilmani tekshiring.",
+            "reboot": "Qayta yuklanish rejalashtirilganmi? Rejada bo‘lmasa, quvvat va jurnalni tekshiring.",
+            "license": "Muddat tugashidan oldin litsenziya yoki sertifikatni yangilang.",
+            "auth": "Kirishga urinish sizning xodimingizdanmi? Bo‘lmasa, manzilni bloklashni ko‘rib chiqing.",
+            "config": "O‘zgarish rejalashtirilgan va tasdiqlanganmi, tekshiring.",
+            "other": "Qurilma jurnalini ko‘rib chiqing; xabar qurilmaning o‘zi tomonidan jiddiy deb belgilangan.",
+        },
+        "sys_levels": {"important": "muhimlari", "all": "hammasi", "off": "o‘chiq"},
+        "sys_button": "⚙️ Tizim xabarlari: {level}",
+        "atk_time": "📅 Vaqt",
+        "atk_kind": "🔖 Tur",
+        "atk_level": "Daraja",
+        "atk_net": "🌐 Tarmoq",
+        "atk_src": "💀 Hujumchi IP",
+        "atk_country": "🌍 Mamlakat",
+        "atk_sport": "🔌 Src port",
+        "atk_target": "🔥 Maqsad",
+        "atk_dport": "🔌 Dst port",
+        "atk_attack": "⚔️ Hujum",
+        "atk_name": "🏷 Nomi",
+        "atk_service": "🛠 Servis",
+        "atk_proto": "📡 Proto",
+        "atk_repeats": "🔢 Takror",
+        "atk_times": "{n} marta",
+        "atk_action": "🎬 Harakat",
+        "atk_msg": "📝 Xabar",
+        "atk_vpn": "🕵️ VPN/Proxy",
+        "atk_isp": "🏢 ISP",
+        "atk_firewall": "Firewall",
+        "rep": {
+            "residential": "✅ Oddiy IP (VPN/Proxy emas)",
+            "hosting": "⚠️ VPN/Proxy yoki hosting IP",
+            "mixed": "❔ Aralash/aniq emas",
+        },
+        "rep_off": "❔ Tekshirilmadi (IPHub kaliti sozlanmagan)",
+        "rep_private": "🏠 Ichki (xususiy) manzil",
+        "rep_fail": "❔ IPHub hozir javob bermadi",
+        "atk_more": "… yana {n} ta hujum yozuvi bor (Nazar → Kiberxavfsizlik).",
+        "atk_levels": {
+            "critical": "faqat kritik",
+            "high": "kritik + yuqori",
+            "all": "hammasi",
+            "off": "o‘chiq",
+        },
+        "atk_button": "⚔️ Hujum xabarlari: {level}",
         "srv_title": "🖥 <b>Serverlar</b> (Prometheus, jonli)",
         "srv_counts": "Serverlar: <b>{n}</b> · sog‘lom {ok} · ogohlantirish {warn} · kritik/javobsiz {bad}",
         "srv_problem": "🖥 {name}: {state}",
@@ -210,6 +300,90 @@ T = {
             "in_progress": "в работе",
         },
         "reviewed": "просмотрено",
+        "atk_title": "{icon} ОПОВЕЩЕНИЕ ОБ АТАКЕ: {vendor}",
+        "atk_device": "🧱 Устройство",
+        "sys_title": "⚙️ СОСТОЯНИЕ СИСТЕМЫ{vendor_suffix}",
+        "sys_event": "🏷 Событие",
+        "sys_state": "Состояние",
+        "sys_tip": "💡 Рекомендация",
+        "sys_states": {
+            "problem": "Проблема",
+            "recovered": "Восстановлено",
+            "info": "Информация",
+        },
+        "sys_lasted": "длилось {d}",
+        "sys_cats": {
+            "ha": "HA / переключение кластера",
+            "vpn": "VPN-туннель",
+            "routing": "Сосед маршрутизации (BGP/OSPF)",
+            "power": "Блок питания / ИБП",
+            "fan": "Вентилятор",
+            "temperature": "Температура",
+            "disk": "Диск / хранилище",
+            "memory": "Память",
+            "cpu": "Процессор (CPU)",
+            "link": "Интерфейс / канал",
+            "reboot": "Перезагрузка",
+            "license": "Лицензия / сертификат",
+            "auth": "Вход администратора",
+            "config": "Изменение конфигурации",
+            "other": "Серьёзное сообщение устройства",
+        },
+        "sys_tips": {
+            "ha": "Проверьте, какой узел стал активным и причину переключения (канал, мониторинг).",
+            "vpn": "Проверьте адрес удалённой стороны, интернет-канал и совпадение настроек IKE/IPsec.",
+            "routing": "Проверьте соседнее устройство и канал; следите, ушли ли маршруты на другой путь.",
+            "power": "Проверьте кабель питания, розетку и ИБП; убедитесь, что резервный блок работает.",
+            "fan": "Запланируйте замену вентилятора; следите за температурой.",
+            "temperature": "Проверьте охлаждение помещения и поток воздуха; устройство может отключиться.",
+            "disk": "Проверьте состояние диска и свободное место; убедитесь, что есть резервная копия.",
+            "memory": "Снизьте нагрузку (сессии, профили UTM); если повторяется — нужна память.",
+            "cpu": "Найдите причину высокой нагрузки (трафик, атака, процесс).",
+            "link": "Проверьте кабель, порт коммутатора и устройство на другой стороне.",
+            "reboot": "Перезагрузка была запланирована? Если нет — проверьте питание и журнал.",
+            "license": "Продлите лицензию или сертификат до окончания срока.",
+            "auth": "Это ваш сотрудник? Если нет — рассмотрите блокировку адреса.",
+            "config": "Проверьте, было ли изменение запланировано и согласовано.",
+            "other": "Посмотрите журнал устройства; оно само пометило сообщение как серьёзное.",
+        },
+        "sys_levels": {"important": "важные", "all": "все", "off": "выкл."},
+        "sys_button": "⚙️ Системные события: {level}",
+        "atk_time": "📅 Время",
+        "atk_kind": "🔖 Тип",
+        "atk_level": "Уровень",
+        "atk_net": "🌐 Сеть",
+        "atk_src": "💀 IP атакующего",
+        "atk_country": "🌍 Страна",
+        "atk_sport": "🔌 Src порт",
+        "atk_target": "🔥 Цель",
+        "atk_dport": "🔌 Dst порт",
+        "atk_attack": "⚔️ Атака",
+        "atk_name": "🏷 Название",
+        "atk_service": "🛠 Сервис",
+        "atk_proto": "📡 Протокол",
+        "atk_repeats": "🔢 Повторов",
+        "atk_times": "{n} раз",
+        "atk_action": "🎬 Действие",
+        "atk_msg": "📝 Сообщение",
+        "atk_vpn": "🕵️ VPN/Proxy",
+        "atk_isp": "🏢 ISP",
+        "atk_firewall": "Firewall",
+        "rep": {
+            "residential": "✅ Обычный IP (не VPN/Proxy)",
+            "hosting": "⚠️ VPN/Proxy или хостинг",
+            "mixed": "❔ Смешанный/неясно",
+        },
+        "rep_off": "❔ Не проверено (ключ IPHub не задан)",
+        "rep_private": "🏠 Внутренний (частный) адрес",
+        "rep_fail": "❔ IPHub сейчас не ответил",
+        "atk_more": "… и ещё записей об атаках: {n} (Nazar → Кибербезопасность).",
+        "atk_levels": {
+            "critical": "только критические",
+            "high": "критические + высокие",
+            "all": "все",
+            "off": "выкл.",
+        },
+        "atk_button": "⚔️ Атаки: {level}",
         "srv_title": "🖥 <b>Серверы</b> (Prometheus, живые)",
         "srv_counts": "Серверы: <b>{n}</b> · норма {ok} · предупр. {warn} · критично/нет ответа {bad}",
         "srv_problem": "🖥 {name}: {state}",
@@ -297,6 +471,90 @@ T = {
             "in_progress": "in progress",
         },
         "reviewed": "reviewed",
+        "atk_title": "{icon} {vendor} ATTACK ALERT",
+        "atk_device": "🧱 Device",
+        "sys_title": "⚙️ {vendor}SYSTEM STATUS",
+        "sys_event": "🏷 Event",
+        "sys_state": "State",
+        "sys_tip": "💡 Advice",
+        "sys_states": {
+            "problem": "Problem",
+            "recovered": "Recovered",
+            "info": "Info",
+        },
+        "sys_lasted": "lasted {d}",
+        "sys_cats": {
+            "ha": "HA / cluster failover",
+            "vpn": "VPN tunnel",
+            "routing": "Routing neighbour (BGP/OSPF)",
+            "power": "Power supply / UPS",
+            "fan": "Fan",
+            "temperature": "Temperature",
+            "disk": "Disk / storage",
+            "memory": "Memory",
+            "cpu": "Processor (CPU)",
+            "link": "Interface / link",
+            "reboot": "Restart",
+            "license": "Licence / certificate",
+            "auth": "Administrator login",
+            "config": "Configuration change",
+            "other": "Serious device message",
+        },
+        "sys_tips": {
+            "ha": "Check which member became active and why it switched (link, monitoring).",
+            "vpn": "Check the remote address, the internet link and that IKE/IPsec settings match.",
+            "routing": "Check the neighbour and the link between; watch whether routes moved to another path.",
+            "power": "Check the power cable, socket and UPS; make sure the redundant supply is working.",
+            "fan": "Plan a fan replacement; watch the temperature.",
+            "temperature": "Check room cooling and airflow; the device may shut itself down.",
+            "disk": "Check disk health and free space; make sure a backup exists.",
+            "memory": "Reduce load (sessions, UTM profiles); if it repeats, more memory is needed.",
+            "cpu": "Find the cause of the high load (traffic, attack, a process).",
+            "link": "Check the cable, the switch port and the device on the other side.",
+            "reboot": "Was the restart planned? If not, check power and the device log.",
+            "license": "Renew the licence or certificate before it expires.",
+            "auth": "Was this one of your staff? If not, consider blocking the address.",
+            "config": "Check that the change was planned and approved.",
+            "other": "Read the device log; the device itself marked this message as serious.",
+        },
+        "sys_levels": {"important": "important", "all": "all", "off": "off"},
+        "sys_button": "⚙️ System events: {level}",
+        "atk_time": "📅 Time",
+        "atk_kind": "🔖 Type",
+        "atk_level": "Level",
+        "atk_net": "🌐 Network",
+        "atk_src": "💀 Attacker IP",
+        "atk_country": "🌍 Country",
+        "atk_sport": "🔌 Src port",
+        "atk_target": "🔥 Target",
+        "atk_dport": "🔌 Dst port",
+        "atk_attack": "⚔️ Attack",
+        "atk_name": "🏷 Name",
+        "atk_service": "🛠 Service",
+        "atk_proto": "📡 Proto",
+        "atk_repeats": "🔢 Repeats",
+        "atk_times": "{n} times",
+        "atk_action": "🎬 Action",
+        "atk_msg": "📝 Message",
+        "atk_vpn": "🕵️ VPN/Proxy",
+        "atk_isp": "🏢 ISP",
+        "atk_firewall": "Firewall",
+        "rep": {
+            "residential": "✅ Regular IP (not VPN/Proxy)",
+            "hosting": "⚠️ VPN/Proxy or hosting IP",
+            "mixed": "❔ Mixed/unclear",
+        },
+        "rep_off": "❔ Not checked (IPHub key not set)",
+        "rep_private": "🏠 Internal (private) address",
+        "rep_fail": "❔ IPHub did not answer",
+        "atk_more": "… and {n} more attack records (Nazar → Cybersecurity).",
+        "atk_levels": {
+            "critical": "critical only",
+            "high": "critical + high",
+            "all": "all",
+            "off": "off",
+        },
+        "atk_button": "⚔️ Attack alerts: {level}",
         "srv_title": "🖥 <b>Servers</b> (Prometheus, live)",
         "srv_counts": "Servers: <b>{n}</b> · healthy {ok} · warning {warn} · critical/down {bad}",
         "srv_problem": "🖥 {name}: {state}",
@@ -316,7 +574,7 @@ T = {
         },
     },
 }
-LANGUAGE_NAMES = {"uz": "O‘zbekcha", "ru": "Русский", "en": "English"}
+LANGUAGE_NAMES = {"uz": "🇺🇿 O‘zbekcha", "ru": "🇷🇺 Русский", "en": "🇬🇧 English"}
 SEV_MARK = {"critical": "🟥", "high": "🟧", "medium": "🟨", "low": "🟦"}
 
 
@@ -334,6 +592,70 @@ def when(value: datetime, tz: ZoneInfo | None = None) -> str:
 
 def esc(value) -> str:
     return html.escape(str(value), quote=False)
+
+
+CHOOSE_LANGUAGE = "🌐 Tilni tanlang · Выберите язык · Choose a language"
+COMMAND_TEXT = {
+    "uz": {
+        "status": "Holat",
+        "alerts": "Ogohlantirishlar",
+        "incidents": "Hodisalar",
+        "vulns": "Zaifliklar",
+        "settings": "Sozlamalar",
+        "language": "Tilni o‘zgartirish",
+        "help": "Yordam va menyu",
+    },
+    "ru": {
+        "status": "Состояние",
+        "alerts": "Оповещения",
+        "incidents": "Инциденты",
+        "vulns": "Уязвимости",
+        "settings": "Настройки",
+        "language": "Сменить язык",
+        "help": "Помощь и меню",
+    },
+    "en": {
+        "status": "Status",
+        "alerts": "Alerts",
+        "incidents": "Incidents",
+        "vulns": "Vulnerabilities",
+        "settings": "Settings",
+        "language": "Change language",
+        "help": "Help and menu",
+    },
+}
+
+
+def language_keyboard(prefix: str, current: str | None = None) -> dict:
+    """Three language buttons; prefix 'l' changes a linked chat, 'w' re-greets a chat that is not linked yet."""
+    return {
+        "inline_keyboard": [
+            [
+                {
+                    "text": ("● " if code == current else "") + LANGUAGE_NAMES[code],
+                    "callback_data": f"{prefix}:{code}",
+                }
+                for code in LOCALES
+            ]
+        ]
+    }
+
+
+def remembered_language(chat_id: int) -> str | None:
+    try:
+        with connect_redis() as client:
+            value = client.get(f"nazar:tg-lang:{chat_id}")
+    except RedisError:
+        return None
+    return value if value in LOCALES else None
+
+
+def remember_language(chat_id: int, locale: str) -> None:
+    try:
+        with connect_redis() as client:
+            client.set(f"nazar:tg-lang:{chat_id}", locale, ex=30 * 86400)
+    except RedisError:
+        pass
 
 
 def language_of(code: str | None) -> str:
@@ -528,7 +850,13 @@ def menu(locale: str) -> dict:
         "inline_keyboard": [
             [button("b_status", "v:status"), button("b_alerts", "v:alerts")],
             [button("b_incidents", "v:incidents"), button("b_vulns", "v:vulns")],
-            [button("b_settings", "v:settings")],
+            [
+                button("b_settings", "v:settings"),
+                {
+                    "text": "🌐 O‘zbekcha · Русский · English",
+                    "callback_data": "v:language",
+                },
+            ],
         ]
     }
 
@@ -553,11 +881,27 @@ def settings_keyboard(link: dict) -> dict:
         "text": t["notify_on"] if link["notify"] else t["notify_off"],
         "callback_data": "n:off" if link["notify"] else "n:on",
     }
+    level = link.get("attacks", "high")
+    following = ATTACK_LEVELS[(ATTACK_LEVELS.index(level) + 1) % len(ATTACK_LEVELS)]
+    attacks = {
+        "text": t["atk_button"].format(level=t["atk_levels"][level]),
+        "callback_data": f"a:{following}",
+    }
+    system_level = link.get("system_events", "important")
+    system_next = SYSTEM_LEVELS[
+        (SYSTEM_LEVELS.index(system_level) + 1) % len(SYSTEM_LEVELS)
+    ]
+    system = {
+        "text": t["sys_button"].format(level=t["sys_levels"][system_level]),
+        "callback_data": f"y:{system_next}",
+    }
     return {
         "inline_keyboard": [
             mode_row,
             lang_row,
             [notify],
+            [attacks],
+            [system],
             [
                 {"text": t["b_unlink"], "callback_data": "u:ask"},
                 {"text": t["b_back"], "callback_data": "v:menu"},
@@ -570,10 +914,40 @@ def parse(text: str) -> tuple[str, str]:
     """'/link@NazarBot abc' → ('link', 'abc'). Plain text that looks like a code counts as /link."""
     text = (text or "").strip()
     if not text.startswith("/"):
-        return ("link", text) if normalize_code(text) else ("", text)
+        if normalize_code(text):
+            return ("link", text)
+        word = text.lower().strip(" .!?")
+        return (WORDS[word], "") if word in WORDS else ("", text)
     head, _, rest = text.partition(" ")
     return head[1:].split("@", 1)[0].lower(), rest.strip()
 
+
+# Plain words (no slash) in the three languages, as people actually type them.
+WORDS = {
+    **{w: "status" for w in ("holat", "status", "состояние", "статус", "holati")},
+    **{
+        w: "alerts"
+        for w in (
+            "ogohlantirishlar",
+            "ogohlantirish",
+            "alerts",
+            "оповещения",
+            "алерты",
+            "тревоги",
+        )
+    },
+    **{w: "incidents" for w in ("hodisalar", "insidentlar", "incidents", "инциденты")},
+    **{w: "vulns" for w in ("zaifliklar", "vulns", "vulnerabilities", "уязвимости")},
+    **{w: "settings" for w in ("sozlamalar", "settings", "настройки")},
+    **{
+        w: "language"
+        for w in ("til", "language", "язык", "tilni o‘zgartirish", "tilni o'zgartirish")
+    },
+    **{
+        w: "menu"
+        for w in ("menu", "menyu", "меню", "yordam", "help", "помощь", "start", "старт")
+    },
+}
 
 COMMANDS = {
     "status": "status",
@@ -584,6 +958,10 @@ COMMANDS = {
     "settings": "settings",
     "menu": "menu",
     "help": "menu",
+    "language": "language",
+    "lang": "language",
+    "til": "language",
+    "yazyk": "language",
 }
 
 # ---------- Telegram transport ----------
@@ -707,7 +1085,9 @@ class Bot:
         chat_id = chat.get("id")
         if not isinstance(chat_id, int):
             return
-        fallback = language_of(sender.get("language_code"))
+        fallback = remembered_language(chat_id) or language_of(
+            sender.get("language_code")
+        )
         if chat.get("type") != "private":
             self.send(chat_id, T[fallback]["private_only"])
             return
@@ -719,8 +1099,16 @@ class Bot:
                 link = linked_chat(connection, chat_id)
                 if text is not None:
                     command, argument = parse(text)
-                    if command == "start" and not argument and not link:
-                        self.send(chat_id, T[fallback]["welcome"])
+                    if (
+                        command in ("start", "language", "lang", "til", "yazyk")
+                        and not argument
+                        and not link
+                    ):
+                        self.send(
+                            chat_id,
+                            T[fallback]["welcome"] + "\n\n" + CHOOSE_LANGUAGE,
+                            language_keyboard("w", fallback),
+                        )
                     elif command in ("start", "link") and argument:
                         self.link(connection, chat_id, argument, fallback)
                     elif not link:
@@ -734,13 +1122,19 @@ class Bot:
                             ),
                         )
                     return
+                kind, _, value = (data or "").partition(":")
+                if not link and kind == "w" and value in LOCALES:
+                    remember_language(chat_id, value)
+                    self.send(
+                        chat_id, T[value]["welcome"], language_keyboard("w", value)
+                    )
+                    return
                 if not link:
                     self.send(chat_id, T[fallback]["not_linked"])
                     return
-                kind, _, value = (data or "").partition(":")
                 if kind == "v":
                     self.view(connection, link, value)
-                elif kind in ("m", "l", "n"):
+                elif kind in ("m", "l", "n", "a", "y"):
                     self.change(connection, link, kind, value)
                 elif kind == "u":
                     self.unlink(connection, link, confirmed=value == "yes")
@@ -763,6 +1157,14 @@ class Bot:
             if redeemed
             else None
         )
+        if not link and (already := linked_chat(connection, chat_id)):
+            # The code was already used to link this very chat: say so instead of "wrong code".
+            self.send(
+                chat_id,
+                T[already["locale"]]["linked"].format(user=esc(already["username"])),
+                menu(already["locale"]),
+            )
+            return
         if not link:
             self.send(chat_id, T[locale]["bad_code"])
             return
@@ -785,6 +1187,9 @@ class Bot:
     def view(self, connection, link: dict, what: str) -> None:
         locale, mode, chat_id = link["locale"], link["mode"], link["chat_id"]
         t = T[locale]
+        if what == "language":
+            self.send(chat_id, CHOOSE_LANGUAGE, language_keyboard("l", locale))
+            return
         if what == "settings":
             self.send(
                 chat_id,
@@ -821,6 +1226,8 @@ class Bot:
             "m": ("mode", MODES),
             "l": ("locale", LOCALES),
             "n": ("notify", ("on", "off")),
+            "a": ("attacks", ATTACK_LEVELS),
+            "y": ("system_events", SYSTEM_LEVELS),
         }[kind]
         if value not in allowed:
             return
@@ -884,6 +1291,7 @@ class Bot:
                 )
                 connection.commit()
                 messages += server_changes(connection, link)
+                messages += syslog_notices(connection, link, self.tz)
                 for text in messages:
                     self.send(link["chat_id"], text)
 
@@ -934,6 +1342,330 @@ def server_changes(connection, link: dict) -> list[str]:
     return out
 
 
+SEV_DOT = {
+    "critical": "🔴",
+    "high": "🟠",
+    "medium": "🟡",
+    "low": "🔵",
+    "information": "⚪",
+}
+LINE = "━━━━━━━━━━━━━━━━━━━━━"
+
+
+def render_attack(
+    event: dict,
+    locale: str,
+    target: str,
+    rep: dict | None,
+    rep_state: str,
+    source: str | None = None,
+) -> str:
+    """An attack from any supported firewall/IDS in the owner's layout. `rep_state`: ok | off | private | fail.
+
+    The title names the vendor that sent it (FortiGate, Palo Alto, Cisco ASA, Sophos, Suricata, CEF vendor ...)
+    and the device line names the syslog source as the organization called it."""
+    t = T[locale]
+    dash = "—"
+
+    def v(value):
+        return esc(value) if value not in (None, "") else dash
+
+    lines = [
+        "<b>"
+        + t["atk_title"].format(
+            icon=attack_icon(event), vendor=esc(event["vendor"].upper())
+        )
+        + "</b>",
+        LINE,
+        f"{t['atk_device']}: {v(' · '.join(dict.fromkeys(x for x in (source, event['device']) if x)))}",
+        f"{t['atk_time']}: {v(event['time'])}",
+        f"{t['atk_kind']}: {v(event['kind'].upper())}",
+        f"{SEV_DOT.get(event['severity'], '⚪')} {t['atk_level']}: {v(event['severity'].upper())}",
+        LINE,
+        t["atk_net"],
+        f"  {t['atk_src']}: <code>{v(event['src_ip'])}</code>",
+        f"  {t['atk_country']}: {v(event['src_country'])}",
+        f"  {t['atk_sport']}: {v(event['src_port'])}",
+        f"  {t['atk_target']}: {v(target)}",
+        f"  {t['atk_dport']}: {v(event['dst_port'])}",
+        LINE,
+        t["atk_attack"],
+        f"  {t['atk_name']}: {v(event['attack'])}",
+        f"  {t['atk_service']}: {v(event['service'])}",
+        f"  {t['atk_proto']}: {v(event['proto'])}",
+        f"  {t['atk_repeats']}: {t['atk_times'].format(n=event['repeats']) if event['repeats'] else dash}",
+        f"  {t['atk_action']}: {v(event['action'])}",
+        f"  {t['atk_msg']}: {v(event['message'][:300])}",
+        *(
+            [
+                f'  🔗 <a href="{html.escape(event["link"], quote=True)}">{esc(event["link_name"] or "Info")}</a>'
+            ]
+            if event["link"]
+            else []
+        ),
+        LINE,
+        t["atk_vpn"],
+    ]
+    if rep_state == "ok" and rep:
+        lines += [
+            f"  {t['rep'][rep['kind']]}",
+            f"  {t['atk_isp']}: {v(rep['isp'])}",
+            f"  {t['atk_country']}: {v(rep['country'])}",
+        ]
+    else:
+        lines.append(f"  {t['rep_' + rep_state]}")
+    public = attacks.public_ip(event["src_ip"])
+    if public:
+        lines.append(f'  🔗 <a href="https://iphub.info/?ip={public}">IPHub</a>')
+    return "\n".join(lines)
+
+
+def attack_icon(event: dict) -> str:
+    text = f"{event['kind']} {event['attack']}".lower()
+    return "🌊" if any(word in text for word in attacks.DOS_WORDS) else "🚨"
+
+
+def wanted(level: str, severity: str) -> bool:
+    if level == "off":
+        return False
+    if level == "critical":
+        return severity == "critical"
+    if level == "high":
+        return severity in ("critical", "high")
+    return True
+
+
+def target_name(event: dict, assets: dict[str, str], locale: str) -> str:
+    """Never an internal address: a known asset's name, else the firewall itself."""
+    dst = event.get("dst_ip")
+    if dst and dst in assets:
+        return assets[dst]
+    return event.get("device") or T[locale]["atk_firewall"]
+
+
+def duration(seconds: float, locale: str) -> str:
+    minutes = max(1, round(seconds / 60))
+    units = {
+        "uz": ("daqiqa", "soat", "kun"),
+        "ru": ("мин", "ч", "дн"),
+        "en": ("min", "h", "d"),
+    }[locale]
+    if minutes < 60:
+        return f"{minutes} {units[0]}"
+    if minutes < 48 * 60:
+        return f"{minutes // 60} {units[1]} {minutes % 60} {units[0]}"
+    return f"{minutes // 1440} {units[2]}"
+
+
+def render_system(
+    event: dict,
+    locale: str,
+    source: str | None,
+    when: str | None,
+    lasted: str | None = None,
+) -> str:
+    """A device health/operations event. Same frame as attack alerts; advice only for problems."""
+    t = T[locale]
+    dash = "—"
+
+    def v(value):
+        return esc(value) if value not in (None, "") else dash
+
+    vendor = esc(event["vendor"].upper()) if event.get("vendor") else ""
+    state = t["sys_states"][event["state"]]
+    if lasted:
+        state += f" ({t['sys_lasted'].format(d=lasted)})"
+    subject = f" — {esc(event['subject'])}" if event.get("subject") else ""
+    lines = [
+        "<b>"
+        + t["sys_title"].format(
+            vendor=f"{vendor} " if vendor else "",
+            vendor_suffix=f": {vendor}" if vendor else "",
+        )
+        + "</b>",
+        LINE,
+        f"{t['atk_device']}: {v(' · '.join(dict.fromkeys(x for x in (source, event.get('device')) if x)))}",
+        f"{t['atk_time']}: {v(event.get('time') or when)}",
+        f"{t['sys_event']}: {esc(t['sys_cats'][event['category']])}{subject}",
+        (
+            f"{SEV_DOT.get(event['severity'], '⚪')} {t['sys_state']}: {state} · {esc(event['severity'].upper())}"
+            if event["state"] == "problem"
+            else f"{'✅' if event['state'] == 'recovered' else 'ℹ️'} {t['sys_state']}: {state}"
+        ),
+        f"{t['atk_msg']}: {v(event['message'])}",
+    ]
+    if event["state"] == "problem":
+        lines += [LINE, f"{t['sys_tip']}: {t['sys_tips'][event['category']]}"]
+    return "\n".join(lines)
+
+
+def system_wanted(level: str, event: dict) -> bool:
+    if level == "off":
+        return False
+    if level == "all":
+        return True
+    # "important": problems that matter and their recoveries; a reboot is always worth knowing.
+    return event["severity"] in ("critical", "high") or event["category"] == "reboot"
+
+
+def system_notice(
+    client, link: dict, source: str | None, event: dict, received, tz
+) -> str | None:
+    """Pair problems with recoveries per chat, device, kind and subject; drop flapping repeats."""
+    subject = event.get("subject") or ""
+    key = f"nazar:tg-sys:{link['chat_id']}:{digest(f'{source}|{event['category']}|{subject}')}"
+    when = (
+        (received.astimezone(tz) if tz else received).strftime("%Y-%m-%d %H:%M:%S")
+        if received
+        else None
+    )
+    stamp = received.timestamp() if received else time.time()
+    if event["state"] == "problem":
+        # One message per outage: a repeat while it is still open (or flapping) stays quiet.
+        if not client.set(key, str(stamp), nx=True, ex=SYSTEM_PROBLEM_MEMORY):
+            return None
+        return render_system(event, link["locale"], source, when)
+    if event["state"] == "recovered":
+        began = client.getdel(key)
+        if began is None:
+            return None  # a recovery of something nobody was told about is noise
+        try:
+            lasted = duration(stamp - float(began), link["locale"])
+        except ValueError:
+            lasted = None
+        return render_system(event, link["locale"], source, when, lasted)
+    info_key = key + ":" + digest(event["message"])
+    if not client.set(info_key, "1", nx=True, ex=SYSTEM_FLAP_SECONDS):
+        return None
+    return render_system(event, link["locale"], source, when)
+
+
+def syslog_notices(connection, link: dict, tz=None) -> list[str]:
+    """New syslog lines of the chat's organization since its cursor: attacks and device health events."""
+    level = link.get("attacks") or "high"
+    system_level = link.get("system_events") or "important"
+    newest = connection.execute(
+        "SELECT coalesce(max(id), 0) FROM syslog_messages WHERE org_id = %s",
+        (link["org_id"],),
+    ).fetchone()[0]
+    cursor = link.get("syslog_cursor")
+    if cursor is None or (level == "off" and system_level == "off"):
+        connection.execute(
+            "UPDATE telegram_links SET syslog_cursor = %s WHERE account_id = %s",
+            (newest, link["account_id"]),
+        )
+        connection.commit()
+        return []
+    rows = connection.execute(
+        """SELECT m.id, s.name, m.message, m.severity, m.received_at FROM syslog_messages m
+           LEFT JOIN syslog_sources s ON s.org_id = m.org_id AND s.id = m.source_id
+           WHERE m.org_id = %s AND m.id > %s AND m.id <= %s
+             AND (m.message ILIKE ANY(%s) OR m.severity <= 2)
+           ORDER BY m.id LIMIT 500""",
+        (link["org_id"], cursor, newest, list(attacks.LIKE) + list(system_events.LIKE)),
+    ).fetchall()
+    last = rows[-1][0] if len(rows) == 500 else newest
+    connection.execute(
+        "UPDATE telegram_links SET syslog_cursor = %s WHERE account_id = %s",
+        (last, link["account_id"]),
+    )
+    connection.commit()
+    events, health = [], []
+    for _, source, message, severity, received in rows:
+        event = attacks.attack(message)
+        if event:
+            if wanted(level, event["severity"]):
+                events.append((source, event))
+            continue
+        status = system_events.classify(message, severity)
+        if status and system_wanted(system_level, status):
+            health.append((source, status, received))
+    if not events and not health:
+        return []
+    out, skipped = [], 0
+    try:
+        with connect_redis() as client:
+            for source, status, received in health:
+                text = system_notice(client, link, source, status, received, tz)
+                if text is None:
+                    continue
+                if len(out) >= ATTACK_MESSAGES_PER_ROUND:
+                    skipped += 1
+                    continue
+                out.append(text)
+            out += attack_messages(client, connection, link, events)
+    except RedisError:
+        return []
+    if skipped:
+        out.append(T[link["locale"]]["atk_more"].format(n=skipped))
+    return out
+
+
+def attack_messages(client, connection, link: dict, events: list) -> list[str]:
+    if not events:
+        return []
+    assets = dict(
+        connection.execute(
+            "SELECT host(address), name FROM assets WHERE org_id = %s",
+            (link["org_id"],),
+        ).fetchall()
+    )
+    out, skipped = [], 0
+    for source, event in events:
+        key = f"nazar:tg-atk:{link['chat_id']}:{digest(event['vendor'] + '|' + event['src_ip'] + '|' + event['attack'])}"
+        if len(out) >= ATTACK_MESSAGES_PER_ROUND or not client.set(
+            key, "1", nx=True, ex=ATTACK_REPEAT_SECONDS
+        ):
+            skipped += 1
+            continue
+        rep_state, rep = "private", None
+        if attacks.public_ip(event["src_ip"]):
+            if not os.getenv("IPHUB_API_KEY", "").strip():
+                rep_state = "off"
+            else:
+                rep = attacks.reputation(event["src_ip"])
+                rep_state = "ok" if rep else "fail"
+        out.append(
+            render_attack(
+                event,
+                link["locale"],
+                target_name(event, assets, link["locale"]),
+                rep,
+                rep_state,
+                source,
+            )
+        )
+    if skipped and len(out) >= ATTACK_MESSAGES_PER_ROUND:
+        out.append(T[link["locale"]]["atk_more"].format(n=skipped))
+    return out
+
+
+def register_commands(api) -> None:
+    """The command menu in the user's own Telegram language (uz/ru/en), and a three-language default."""
+    order = ("status", "alerts", "incidents", "vulns", "settings", "language", "help")
+    for locale in LOCALES:
+        commands = [
+            {"command": c, "description": COMMAND_TEXT[locale][c]} for c in order
+        ]
+        try:
+            api.call("setMyCommands", {"commands": commands, "language_code": locale})
+        except TelegramError as error:
+            log(f"setMyCommands {locale} failed ({error})")
+    default = [
+        {
+            "command": c,
+            "description": " · ".join(
+                COMMAND_TEXT[loc][c] for loc in ("uz", "ru", "en")
+            )[:256],
+        }
+        for c in order
+    ]
+    try:
+        api.call("setMyCommands", {"commands": default})
+    except TelegramError as error:
+        log(f"setMyCommands failed ({error})")
+
+
 def heartbeat(username: str | None) -> None:
     path = os.getenv("WORKER_HEARTBEAT_FILE")
     if path:
@@ -973,30 +1705,7 @@ def main() -> None:
             heartbeat(None)
             time.sleep(15)
     log(f"started as @{username}")
-    api.call(
-        "setMyCommands",
-        {
-            "commands": [
-                {"command": "status", "description": "Holat · Состояние · Status"},
-                {
-                    "command": "alerts",
-                    "description": "Ogohlantirishlar · Оповещения · Alerts",
-                },
-                {
-                    "command": "incidents",
-                    "description": "Hodisalar · Инциденты · Incidents",
-                },
-                {
-                    "command": "vulns",
-                    "description": "Zaifliklar · Уязвимости · Vulnerabilities",
-                },
-                {
-                    "command": "settings",
-                    "description": "Sozlamalar · Настройки · Settings",
-                },
-            ]
-        },
-    )
+    register_commands(api)
     bot = Bot(api)
     offset = None
     last_notify = 0.0

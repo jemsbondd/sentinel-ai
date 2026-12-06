@@ -58,9 +58,15 @@ def new_code() -> str:
     return "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
 
 
+CYRILLIC_LOOKALIKES = str.maketrans("АВЕКМНРСТХУЗ", "ABEKMHPCTXY3")
+
+
 def normalize_code(text: str) -> str | None:
     """Accept what a person types: case and spaces/dashes do not matter. Anything else is not a code."""
-    code = "".join(ch for ch in text.upper() if ch not in " -")
+    # A Russian keyboard layout gives Cyrillic look-alikes (А, В, Е, К, М, Н, Р, С, Т, Х, У): read them as Latin.
+    code = "".join(
+        ch for ch in text.upper().translate(CYRILLIC_LOOKALIKES) if ch not in " -"
+    )
     if len(code) != CODE_LENGTH or any(ch not in CODE_ALPHABET for ch in code):
         return None
     return code
@@ -195,6 +201,7 @@ def unlink(member: Member) -> None:
 # ---------- read side used by the bot ----------
 
 LINKED = """SELECT t.account_id, t.chat_id, t.mode, t.locale, t.notify, t.notified_until,
+                   t.attacks, t.syslog_cursor, t.system_events,
                    a.username, m.org_id, m.role
             FROM telegram_links t
             JOIN local_accounts a ON a.id = t.account_id
@@ -223,7 +230,7 @@ def bind_chat(
            VALUES (%s, %s, %s, %s)
            ON CONFLICT (account_id) DO UPDATE SET chat_id = EXCLUDED.chat_id,
              locale = EXCLUDED.locale, mode = EXCLUDED.mode, linked_at = now(),
-             notified_until = now()""",
+             notified_until = now(), syslog_cursor = NULL""",
         (account_id, chat_id, locale, mode),
     )
     return linked_chat(connection, chat_id)
