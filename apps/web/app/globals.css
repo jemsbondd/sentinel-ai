@@ -853,3 +853,35 @@ html[data-theme="cyberpunk"] .create-panel > summary:hover { background: linear-
 .webscan-page .module-link form { margin: 0; }
 @media (max-width: 40rem) { .finding-body { grid-template-columns: minmax(0, 1fr); } }
 .chip.sev-info { color: var(--text-2); border-color: var(--border-strong); }
+
+/* ---------- SIEM, hunting, AI agent ---------- */
+.seg-links { display: flex; gap: .3rem; flex-wrap: wrap; }
+.seg-links a { padding: .3rem .6rem; border: 1px solid var(--border); border-radius: var(--radius); font-size: .8rem; text-decoration: none; color: var(--text-2); }
+.seg-links a.active { border-color: var(--accent); color: var(--text); }
+.siem-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: .75rem; }
+.siem-timeline { margin: 0; }
+.siem-timeline .tl-bars { display: flex; align-items: flex-end; gap: 2px; height: 6rem; padding: .25rem 0; border-bottom: 1px solid var(--border); overflow: hidden; }
+.siem-timeline .tl-bar { flex: 1 1 0; min-width: 2px; height: 100%; display: flex; flex-direction: column-reverse; background: none; border: 0; }
+.siem-timeline .tl-seg.attack { background: var(--c-high); }
+.siem-timeline .tl-seg.problem { background: var(--c-medium); }
+.siem-timeline .dot { display: inline-block; width: .6rem; height: .6rem; border-radius: 2px; margin-left: .5rem; vertical-align: middle; }
+.siem-timeline .dot.attack { background: var(--c-high); } .siem-timeline .dot.problem { background: var(--c-medium); }
+.rank-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+.rank-list li { overflow-wrap: anywhere; }
+.filters { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: flex-end; margin-bottom: .75rem; }
+.filters label { display: grid; gap: .2rem; font-size: .75rem; color: var(--text-2); }
+.filters label.grow { flex: 1 1 16rem; }
+.filters input, .filters select { min-width: 0; }
+.log-line { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .78rem; }
+.log-line mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: inherit; }
+.proposal-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.proposal { padding: .7rem .85rem; }
+.proposal-head { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; }
+.proposal-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: flex-end; margin-top: .5rem; }
+.proposal-actions label { display: grid; gap: .2rem; font-size: .75rem; color: var(--text-2); flex: 1 1 14rem; }
+.command-block h3 { font-size: .8rem; margin: .6rem 0 .2rem; }
+.command-block pre { margin: 0; padding: .6rem; background: var(--surface-2, var(--surface)); border: 1px solid var(--border); border-radius: var(--radius); overflow-x: auto; font-size: .76rem; }
+.chip.state-pending { color: var(--c-medium); border-color: var(--c-medium); }
+.chip.state-approved, .chip.state-applied { color: var(--c-ok, var(--accent)); border-color: var(--c-ok, var(--accent)); }
+.tiers ul { margin: .3rem 0 .6rem; padding-left: 1.1rem; display: grid; gap: .3rem; }
+.tiers h3 { font-size: .85rem; margin: .4rem 0 0; }

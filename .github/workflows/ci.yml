@@ -12,6 +12,18 @@ env:
   NEXT_TELEMETRY_DISABLED: '1'
 
 jobs:
+  dependencies:
+    # Known vulnerabilities in Nazar's own Python and npm dependencies, and secrets committed by mistake.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Trivy (vulnerabilities and secrets)
+        run: >
+          docker run --rm -v "$PWD":/src:ro aquasec/trivy:0.77.0 fs
+          --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed
+          --skip-dirs apps/web/node_modules --skip-dirs apps/web/.next
+          --exit-code 1 /src
+
   api:
     runs-on: ubuntu-latest
     steps:

@@ -18,7 +18,7 @@ export const sections: Record<SectionId, { column: Column; path: string; icon: I
 /** Which direction an existing module page belongs to, so every inner page can show where it is. */
 export const moduleSection: Record<string, SectionId> = {
   monitoring: "status", assets: "status", topology: "status", systems: "status",
-  syslog: "security", vulnerabilities: "security", mitre: "security", siem: "security", hunting: "security", "ai-shield": "security",
+  syslog: "security", vulnerabilities: "security", mitre: "security", siem: "security", hunting: "security", agents: "security", "ai-shield": "security",
   incidents: "blue", playbooks: "blue",
   scope: "red", webscan: "red", pentest: "red", lab: "red",
   logs: "operations", configs: "operations", dashboards: "operations",
@@ -29,8 +29,8 @@ export type ModuleLink = { href: string; kind: "live" | "simulated" | "planned" 
 export const sectionModules: Record<SectionId, Record<string, ModuleLink>> = {
   alerts: { monitoring: { href: "/monitoring", kind: "simulated" }, syslog: { href: "/syslog", kind: "live" }, logs: { href: "/logs", kind: "live" } },
   status: { assets: { href: "/assets", kind: "live" }, topology: { href: "/topology", kind: "simulated" }, monitoring: { href: "/monitoring", kind: "simulated" }, systems: { href: "/systems", kind: "live" } },
-  security: { incidents: { href: "/incidents", kind: "live" }, vulns: { href: "/vulnerabilities", kind: "live" }, syslog: { href: "/syslog", kind: "live" }, mitre: { href: "/mitre", kind: "live" }, siem: { href: "/siem", kind: "planned" } },
-  operations: { assets: { href: "/assets", kind: "live" }, systems: { href: "/systems", kind: "live" }, monitoring: { href: "/monitoring", kind: "simulated" }, logs: { href: "/logs", kind: "live" }, configs: { href: "/configs", kind: "planned" } },
+  security: { incidents: { href: "/incidents", kind: "live" }, vulns: { href: "/vulnerabilities", kind: "live" }, syslog: { href: "/syslog", kind: "live" }, mitre: { href: "/mitre", kind: "live" }, siem: { href: "/siem", kind: "live" }, hunting: { href: "/hunting", kind: "live" }, agents: { href: "/agents", kind: "live" } },
+  operations: { assets: { href: "/assets", kind: "live" }, systems: { href: "/systems", kind: "live" }, monitoring: { href: "/monitoring", kind: "simulated" }, logs: { href: "/logs", kind: "live" }, configs: { href: "/configs", kind: "live" } },
   blue: { incidents: { href: "/incidents", kind: "live" }, playbooks: { href: "/playbooks", kind: "live" }, mitre: { href: "/mitre", kind: "live" }, logs: { href: "/logs", kind: "live" } },
   red: { scope: { href: "/scope", kind: "live" }, webscan: { href: "/webscan", kind: "live" }, systems: { href: "/systems", kind: "live" }, vulns: { href: "/vulnerabilities", kind: "live" }, pentest: { href: "/pentest", kind: "planned" }, lab: { href: "/lab", kind: "planned" } },
 };
@@ -47,7 +47,7 @@ const en = {
   noData: "Not enough data", unavailable: "This data could not be loaded.", forbidden: "Your account has no access to this data.",
   moduleNames: {
     monitoring: "Monitoring checks", syslog: "Syslog", logs: "Activity log", assets: "Asset inventory", topology: "Network topology",
-    systems: "Systems and projects", incidents: "Incidents", vulns: "Vulnerabilities", mitre: "MITRE ATT&CK", siem: "SIEM correlation",
+    systems: "Systems and projects", incidents: "Incidents", vulns: "Vulnerabilities", mitre: "MITRE ATT&CK", siem: "SIEM (attacks and device events)", hunting: "Threat hunting (log search)", agents: "AI agent: incidents and proposals",
     playbooks: "Response playbooks", scope: "Scope Manager", webscan: "Web checks (ZAP, passive)", pentest: "Pentest Center", lab: "Security Lab", configs: "Configuration history",
   } as Record<string, string>,
   badges: { open: "{n} open", down: "{n} not responding", active: "{n} active", authorized: "{n} authorizations in force" },
@@ -69,7 +69,7 @@ const en = {
     monitoring: "Monitoring", availability: "Availability", open: "Open", acknowledged: "Reviewed", none: "No open alerts.",
     note: "Branch and owner are not recorded yet, so they show —. Alerts come from the simulated monitoring collector." },
   securityKpi: { incidents: "Active incidents", critical: "Critical", vulns: "Open vulnerabilities", overdue: "Past due", syslog: "Syslog errors · 24 h",
-    telemetry: "Security telemetry", siemMissing: "No SIEM, endpoint, firewall or identity source is connected: not enough data to judge attacks." },
+    siemAttacks: "Attacks (24 h)", siemAttackers: "Attacking addresses", siemProblems: "Open device problems", siemLink: "Open SIEM", telemetry: "Security telemetry", siemMissing: "No SIEM, endpoint, firewall or identity source is connected: not enough data to judge attacks." },
   blueKpi: { queue: "Incident queue", untriaged: "Not yet triaged", resolved: "Resolved (30 days)" },
   redKpi: { active: "Authorizations in force", drafts: "Awaiting approval", vulns: "Open findings", rule: "Testing starts only inside an approved, four-eyes authorization. Nazar does not create exploits or run attacks on its own." },
   opsKpi: { assets: "Assets", systems: "Systems", schedule: "Check schedule", on: "On", off: "Off" },
@@ -87,7 +87,7 @@ const uz: Copy = {
   noData: "Ma’lumot yetarli emas", unavailable: "Ma’lumotni yuklab bo‘lmadi.", forbidden: "Hisobingizda bu ma’lumotga ruxsat yo‘q.",
   moduleNames: {
     monitoring: "Monitoring tekshiruvlari", syslog: "Syslog", logs: "Faoliyat logi", assets: "Aktivlar inventari", topology: "Tarmoq topologiyasi",
-    systems: "Tizimlar va loyihalar", incidents: "Hodisalar", vulns: "Zaifliklar", mitre: "MITRE ATT&CK", siem: "SIEM korrelyatsiyasi",
+    systems: "Tizimlar va loyihalar", incidents: "Hodisalar", vulns: "Zaifliklar", mitre: "MITRE ATT&CK", siem: "SIEM (hujumlar va qurilma hodisalari)", hunting: "Tahdid qidiruvi (loglar)", agents: "AI agent: insidentlar va takliflar",
     playbooks: "Javob ssenariylari", scope: "Ruxsat doirasi", webscan: "Veb tekshiruv (ZAP, passiv)", pentest: "Pentest markazi", lab: "Xavfsizlik laboratoriyasi", configs: "Konfiguratsiya tarixi",
   },
   badges: { open: "{n} ta ochiq", down: "{n} ta javob bermayapti", active: "{n} ta faol", authorized: "{n} ta amaldagi ruxsat" },
@@ -109,7 +109,7 @@ const uz: Copy = {
     monitoring: "Monitoring", availability: "Mavjudlik", open: "Ochiq", acknowledged: "Ko‘rib chiqilgan", none: "Ochiq ogohlantirish yo‘q.",
     note: "Filial va mas’ul hali qayd etilmaydi, shuning uchun — ko‘rsatiladi. Ogohlantirishlar simulyatsiya qilingan monitoring kollektoridan keladi." },
   securityKpi: { incidents: "Faol hodisalar", critical: "Kritik", vulns: "Ochiq zaifliklar", overdue: "Muddati o‘tgan", syslog: "Syslog xatolari · 24 soat",
-    telemetry: "Xavfsizlik telemetriyasi", siemMissing: "SIEM, endpoint, firewall yoki identifikatsiya manbasi ulanmagan: hujumlarni baholash uchun ma’lumot yetarli emas." },
+    siemAttacks: "Hujumlar (24 soat)", siemAttackers: "Hujumchi manzillar", siemProblems: "Ochiq qurilma muammolari", siemLink: "SIEM’ni ochish", telemetry: "Xavfsizlik telemetriyasi", siemMissing: "SIEM, endpoint, firewall yoki identifikatsiya manbasi ulanmagan: hujumlarni baholash uchun ma’lumot yetarli emas." },
   blueKpi: { queue: "Hodisalar navbati", untriaged: "Hali baholanmagan", resolved: "Hal qilingan (30 kun)" },
   redKpi: { active: "Amaldagi ruxsatlar", drafts: "Tasdiq kutmoqda", vulns: "Ochiq topilmalar", rule: "Sinov faqat tasdiqlangan, to‘rt ko‘z qoidasidan o‘tgan ruxsat doirasida boshlanadi. Nazar exploit yaratmaydi va o‘zi hujum qilmaydi." },
   opsKpi: { assets: "Aktivlar", systems: "Tizimlar", schedule: "Tekshiruv jadvali", on: "Yoqilgan", off: "O‘chiq" },
@@ -125,7 +125,7 @@ const ru: Copy = {
   noData: "Недостаточно данных", unavailable: "Не удалось загрузить данные.", forbidden: "У вашей учётной записи нет доступа к этим данным.",
   moduleNames: {
     monitoring: "Проверки мониторинга", syslog: "Syslog", logs: "Журнал действий", assets: "Реестр активов", topology: "Топология сети",
-    systems: "Системы и проекты", incidents: "Инциденты", vulns: "Уязвимости", mitre: "MITRE ATT&CK", siem: "Корреляция SIEM",
+    systems: "Системы и проекты", incidents: "Инциденты", vulns: "Уязвимости", mitre: "MITRE ATT&CK", siem: "SIEM (атаки и события устройств)", hunting: "Поиск угроз (журналы)", agents: "AI-агент: инциденты и предложения",
     playbooks: "Сценарии реагирования", scope: "Область разрешений", webscan: "Веб-проверки (ZAP, пассивно)", pentest: "Центр пентеста", lab: "Лаборатория безопасности", configs: "История конфигураций",
   },
   badges: { open: "открыто: {n}", down: "не отвечают: {n}", active: "активно: {n}", authorized: "действующих разрешений: {n}" },
@@ -147,7 +147,7 @@ const ru: Copy = {
     monitoring: "Мониторинг", availability: "Доступность", open: "Открыто", acknowledged: "Просмотрено", none: "Открытых оповещений нет.",
     note: "Филиал и ответственный пока не записываются, поэтому показан —. Оповещения приходят от смоделированного коллектора мониторинга." },
   securityKpi: { incidents: "Активные инциденты", critical: "Критические", vulns: "Открытые уязвимости", overdue: "Просрочены", syslog: "Ошибки syslog · 24 ч",
-    telemetry: "Телеметрия безопасности", siemMissing: "Не подключён ни один источник SIEM, endpoint, межсетевого экрана или идентификации: недостаточно данных для оценки атак." },
+    siemAttacks: "Атаки (24 ч)", siemAttackers: "Атакующие адреса", siemProblems: "Открытые проблемы устройств", siemLink: "Открыть SIEM", telemetry: "Телеметрия безопасности", siemMissing: "Не подключён ни один источник SIEM, endpoint, межсетевого экрана или идентификации: недостаточно данных для оценки атак." },
   blueKpi: { queue: "Очередь инцидентов", untriaged: "Ещё не оценены", resolved: "Решены (30 дней)" },
   redKpi: { active: "Действующие разрешения", drafts: "Ждут утверждения", vulns: "Открытые находки", rule: "Тестирование начинается только в рамках утверждённого разрешения по правилу четырёх глаз. Nazar не создаёт эксплойты и не атакует самостоятельно." },
   opsKpi: { assets: "Активы", systems: "Системы", schedule: "Расписание проверок", on: "Включено", off: "Выключено" },

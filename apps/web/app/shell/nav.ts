@@ -36,14 +36,14 @@ const entries = {
   mitre: { id: "mitre", icon: "target", path: "/mitre" },
   dashboards: { id: "dashboards", icon: "grid", path: "/dashboards", planned: true },
   syslog: { id: "syslog", icon: "terminal", path: "/syslog" },
-  configs: { id: "configs", icon: "file", path: "/configs", planned: true },
-  siem: { id: "siem", icon: "shield", path: "/siem", planned: true },
-  hunting: { id: "hunting", icon: "search", path: "/hunting", planned: true },
+  configs: { id: "configs", icon: "file", path: "/configs" },
+  siem: { id: "siem", icon: "shield", path: "/siem" },
+  hunting: { id: "hunting", icon: "search", path: "/hunting" },
   pentest: { id: "pentest", icon: "target", path: "/pentest", planned: true },
   aiShield: { id: "aiShield", icon: "shield", path: "/ai-shield", planned: true },
   learning: { id: "learning", icon: "layers", path: "/learning", planned: true },
   lab: { id: "lab", icon: "grid", path: "/lab", planned: true },
-  agents: { id: "agents", icon: "bot", path: "/agents", planned: true },
+  agents: { id: "agents", icon: "bot", path: "/agents" },
 } satisfies Record<NavId, NavEntry>;
 
 export const navEntries: Record<NavId, NavEntry> = entries;
@@ -58,23 +58,23 @@ const directions: NavGroup[] = [
 export const navigation: Record<Mode, NavGroup[]> = {
   easy: [
     ...directions,
-    { id: "operate", items: pick("assets", "logs", "knowledge") },
+    { id: "operate", items: pick("assets", "siem", "agents", "logs", "knowledge") },
     { id: "admin", items: pick("platform") },
   ],
   professional: [
     ...directions,
-    { id: "infrastructure", items: pick("assets", "topology", "systems", "monitoring") },
-    { id: "security", items: pick("incidents", "vulns", "playbooks", "scope", "webscan", "syslog", "logs") },
-    { id: "ai", items: pick("knowledge", "aiModels") },
-    { id: "planned", items: pick("dashboards", "configs") },
+    { id: "infrastructure", items: pick("assets", "topology", "systems", "monitoring", "configs") },
+    { id: "security", items: pick("siem", "incidents", "vulns", "playbooks", "scope", "webscan", "syslog", "hunting", "logs") },
+    { id: "ai", items: pick("agents", "knowledge", "aiModels") },
+    { id: "planned", items: pick("dashboards") },
     { id: "admin", items: pick("platform") },
   ],
   expert: [
     ...directions,
-    { id: "infrastructure", items: pick("assets", "topology", "systems", "monitoring") },
-    { id: "security", items: pick("incidents", "vulns", "playbooks", "mitre", "scope", "webscan", "syslog", "logs") },
-    { id: "ai", items: pick("knowledge", "aiModels") },
-    { id: "planned", items: pick("siem", "hunting", "configs", "dashboards", "pentest", "aiShield", "learning", "lab", "agents") },
+    { id: "infrastructure", items: pick("assets", "topology", "systems", "monitoring", "configs") },
+    { id: "security", items: pick("siem", "incidents", "vulns", "playbooks", "mitre", "scope", "webscan", "syslog", "hunting", "logs") },
+    { id: "ai", items: pick("agents", "knowledge", "aiModels") },
+    { id: "planned", items: pick("dashboards", "pentest", "aiShield", "learning", "lab") },
     { id: "admin", items: pick("platform") },
   ],
 };

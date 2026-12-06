@@ -105,7 +105,7 @@ def reference(seq: int) -> str:
     return f"INC-{seq:04d}"
 
 
-FIELDS = """i.id, i.seq, i.title, i.description, i.severity, i.status, i.asset_id, i.alert_id,
+FIELDS = """i.id, i.seq, i.origin, i.title, i.description, i.severity, i.status, i.asset_id, i.alert_id,
     i.techniques, i.created_at, i.updated_at, i.resolved_at, i.closed_at, a.name AS asset_name,
     host(a.address) AS asset_address, assignee.username AS assignee, creator.username AS created_by"""
 JOINS = """LEFT JOIN assets a ON a.org_id = i.org_id AND a.id = i.asset_id

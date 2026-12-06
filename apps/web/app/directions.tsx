@@ -18,6 +18,7 @@ export const loadIncidents = () => get<{ stats: IncidentStats }>("/incidents?lim
 export const loadVulns = () => get<{ stats: VulnStats }>("/vulnerabilities?limit=1");
 export const loadScope = () => get<{ authorizations: ScopeAuthorization[] }>("/scope/authorizations");
 export const loadSyslog = () => get<{ last_24h: number[] }>("/syslog/messages?limit=1");
+export const loadSiem = () => get<{ counts: { attack: Record<string, number> }; attackers: unknown[]; open_problems: unknown[] }>("/siem/summary?hours=24");
 export const loadSystems = () => get<{ systems: unknown[] }>("/systems");
 
 /** A number, or an honest word when it is not available: never a made-up zero. */
