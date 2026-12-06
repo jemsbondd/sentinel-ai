@@ -264,6 +264,79 @@ services:
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
 
+  # Optional passive web checks: `--profile webscan`. OWASP ZAP daemon in protected mode (no active attacks),
+  # driven only by the webscan worker; no host port. Targets must be inside an approved scope authorization.
+  zap:
+    restart: unless-stopped
+    profiles: [webscan]
+    networks: [webscan]
+    image: ghcr.io/zaproxy/zaproxy:2.16.1
+    command:
+      - zap.sh
+      - -daemon
+      - -host
+      - 0.0.0.0
+      - -port
+      - "8090"
+      - -config
+      - api.key=${ZAP_API_KEY:-}
+      - -config
+      - api.addrs.addr.name=.*
+      - -config
+      - api.addrs.addr.regex=true
+      - -config
+      - start.checkForUpdates=false
+      - -config
+      - start.dayLastChecked=never
+    mem_limit: 2g
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    healthcheck:
+      test: [CMD, curl, -fsS, -H, "X-ZAP-API-Key: ${ZAP_API_KEY:-}", "http://127.0.0.1:8090/JSON/core/view/version/"]
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+      retries: 10
+
+  webscan:
+    restart: unless-stopped
+    profiles: [webscan]
+    networks: [data, webscan]
+    image: sentinel-api-local
+    pull_policy: never
+    command: [python, -m, sentinel_api.webscan_worker]
+    environment:
+      ZAP_URL: http://zap:8090
+      ZAP_API_KEY: ${ZAP_API_KEY:-}
+      WORKER_HEARTBEAT_FILE: /tmp/heartbeat
+      ACTIVITY_LOG_DIR: /var/log/sentinel
+      ACTIVITY_LOG_MAX_MB: ${ACTIVITY_LOG_MAX_MB:-20}
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-sentinel}
+      POSTGRES_USER: ${POSTGRES_USER:-sentinel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - activity-logs:/var/log/sentinel
+    depends_on:
+      api:
+        condition: service_healthy
+      zap:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp:size=1m]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, sys, time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/heartbeat') < 600 else 1)"
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
   web:
     restart: unless-stopped
     networks: [frontend]
@@ -298,6 +371,8 @@ networks:
   # Prometheus and node_exporter; the API joins to query Prometheus. Not internal, so Prometheus can
   # scrape servers on your LAN; nothing on it publishes a host port.
   metrics:
+  # ZAP and the web check worker. Not internal: ZAP must reach the web systems on your LAN.
+  webscan:
 
 volumes:
   activity-logs:

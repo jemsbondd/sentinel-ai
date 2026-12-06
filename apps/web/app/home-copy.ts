@@ -20,7 +20,7 @@ export const moduleSection: Record<string, SectionId> = {
   monitoring: "status", assets: "status", topology: "status", systems: "status",
   syslog: "security", vulnerabilities: "security", mitre: "security", siem: "security", hunting: "security", "ai-shield": "security",
   incidents: "blue", playbooks: "blue",
-  scope: "red", pentest: "red", lab: "red",
+  scope: "red", webscan: "red", pentest: "red", lab: "red",
   logs: "operations", configs: "operations", dashboards: "operations",
 };
 
@@ -32,7 +32,7 @@ export const sectionModules: Record<SectionId, Record<string, ModuleLink>> = {
   security: { incidents: { href: "/incidents", kind: "live" }, vulns: { href: "/vulnerabilities", kind: "live" }, syslog: { href: "/syslog", kind: "live" }, mitre: { href: "/mitre", kind: "live" }, siem: { href: "/siem", kind: "planned" } },
   operations: { assets: { href: "/assets", kind: "live" }, systems: { href: "/systems", kind: "live" }, monitoring: { href: "/monitoring", kind: "simulated" }, logs: { href: "/logs", kind: "live" }, configs: { href: "/configs", kind: "planned" } },
   blue: { incidents: { href: "/incidents", kind: "live" }, playbooks: { href: "/playbooks", kind: "live" }, mitre: { href: "/mitre", kind: "live" }, logs: { href: "/logs", kind: "live" } },
-  red: { scope: { href: "/scope", kind: "live" }, systems: { href: "/systems", kind: "live" }, vulns: { href: "/vulnerabilities", kind: "live" }, pentest: { href: "/pentest", kind: "planned" }, lab: { href: "/lab", kind: "planned" } },
+  red: { scope: { href: "/scope", kind: "live" }, webscan: { href: "/webscan", kind: "live" }, systems: { href: "/systems", kind: "live" }, vulns: { href: "/vulnerabilities", kind: "live" }, pentest: { href: "/pentest", kind: "planned" }, lab: { href: "/lab", kind: "planned" } },
 };
 
 type Section = { title: string; card: string; intro: string; planned: string[] };
@@ -48,7 +48,7 @@ const en = {
   moduleNames: {
     monitoring: "Monitoring checks", syslog: "Syslog", logs: "Activity log", assets: "Asset inventory", topology: "Network topology",
     systems: "Systems and projects", incidents: "Incidents", vulns: "Vulnerabilities", mitre: "MITRE ATT&CK", siem: "SIEM correlation",
-    playbooks: "Response playbooks", scope: "Scope Manager", pentest: "Pentest Center", lab: "Security Lab", configs: "Configuration history",
+    playbooks: "Response playbooks", scope: "Scope Manager", webscan: "Web checks (ZAP, passive)", pentest: "Pentest Center", lab: "Security Lab", configs: "Configuration history",
   } as Record<string, string>,
   badges: { open: "{n} open", down: "{n} not responding", active: "{n} active", authorized: "{n} authorizations in force" },
   sections: {
@@ -88,7 +88,7 @@ const uz: Copy = {
   moduleNames: {
     monitoring: "Monitoring tekshiruvlari", syslog: "Syslog", logs: "Faoliyat logi", assets: "Aktivlar inventari", topology: "Tarmoq topologiyasi",
     systems: "Tizimlar va loyihalar", incidents: "Hodisalar", vulns: "Zaifliklar", mitre: "MITRE ATT&CK", siem: "SIEM korrelyatsiyasi",
-    playbooks: "Javob ssenariylari", scope: "Ruxsat doirasi", pentest: "Pentest markazi", lab: "Xavfsizlik laboratoriyasi", configs: "Konfiguratsiya tarixi",
+    playbooks: "Javob ssenariylari", scope: "Ruxsat doirasi", webscan: "Veb tekshiruv (ZAP, passiv)", pentest: "Pentest markazi", lab: "Xavfsizlik laboratoriyasi", configs: "Konfiguratsiya tarixi",
   },
   badges: { open: "{n} ta ochiq", down: "{n} ta javob bermayapti", active: "{n} ta faol", authorized: "{n} ta amaldagi ruxsat" },
   sections: {
@@ -126,7 +126,7 @@ const ru: Copy = {
   moduleNames: {
     monitoring: "Проверки мониторинга", syslog: "Syslog", logs: "Журнал действий", assets: "Реестр активов", topology: "Топология сети",
     systems: "Системы и проекты", incidents: "Инциденты", vulns: "Уязвимости", mitre: "MITRE ATT&CK", siem: "Корреляция SIEM",
-    playbooks: "Сценарии реагирования", scope: "Область разрешений", pentest: "Центр пентеста", lab: "Лаборатория безопасности", configs: "История конфигураций",
+    playbooks: "Сценарии реагирования", scope: "Область разрешений", webscan: "Веб-проверки (ZAP, пассивно)", pentest: "Центр пентеста", lab: "Лаборатория безопасности", configs: "История конфигураций",
   },
   badges: { open: "открыто: {n}", down: "не отвечают: {n}", active: "активно: {n}", authorized: "действующих разрешений: {n}" },
   sections: {

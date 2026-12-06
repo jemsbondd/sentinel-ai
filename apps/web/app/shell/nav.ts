@@ -5,7 +5,7 @@ export type NavId =
   | "overview" | "alerts" | "status" | "security" | "operations" | "blue" | "red" | "monitoring" | "assets" | "topology"
   | "siem" | "incidents" | "hunting" | "mitre" | "logs" | "vulns" | "playbooks"
   | "dashboards" | "syslog" | "configs"
-  | "scope" | "systems" | "platform"
+  | "scope" | "webscan" | "systems" | "platform"
   | "knowledge" | "aiModels" | "pentest" | "aiShield" | "learning" | "lab" | "agents";
 
 /** `planned` entries have a page that describes the module honestly but no implementation yet. */
@@ -25,6 +25,7 @@ const entries = {
   assets: { id: "assets", icon: "server", path: "/assets" },
   topology: { id: "topology", icon: "network", path: "/topology" },
   scope: { id: "scope", icon: "target", path: "/scope" },
+  webscan: { id: "webscan", icon: "search", path: "/webscan" },
   systems: { id: "systems", icon: "layers", path: "/systems" },
   platform: { id: "platform", icon: "user", path: "/platform" },
   knowledge: { id: "knowledge", icon: "book", path: "/knowledge" },
@@ -63,7 +64,7 @@ export const navigation: Record<Mode, NavGroup[]> = {
   professional: [
     ...directions,
     { id: "infrastructure", items: pick("assets", "topology", "systems", "monitoring") },
-    { id: "security", items: pick("incidents", "vulns", "playbooks", "scope", "syslog", "logs") },
+    { id: "security", items: pick("incidents", "vulns", "playbooks", "scope", "webscan", "syslog", "logs") },
     { id: "ai", items: pick("knowledge", "aiModels") },
     { id: "planned", items: pick("dashboards", "configs") },
     { id: "admin", items: pick("platform") },
@@ -71,7 +72,7 @@ export const navigation: Record<Mode, NavGroup[]> = {
   expert: [
     ...directions,
     { id: "infrastructure", items: pick("assets", "topology", "systems", "monitoring") },
-    { id: "security", items: pick("incidents", "vulns", "playbooks", "mitre", "scope", "syslog", "logs") },
+    { id: "security", items: pick("incidents", "vulns", "playbooks", "mitre", "scope", "webscan", "syslog", "logs") },
     { id: "ai", items: pick("knowledge", "aiModels") },
     { id: "planned", items: pick("siem", "hunting", "configs", "dashboards", "pentest", "aiShield", "learning", "lab", "agents") },
     { id: "admin", items: pick("platform") },
