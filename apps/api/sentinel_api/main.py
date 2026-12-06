@@ -23,6 +23,7 @@ from .platform import router as platform_router
 from .platform import systems_router
 from .scope import router as scope_router
 from .syslog_api import router as syslog_router
+from .telegram import router as telegram_router
 from .vulnerabilities import router as vulnerabilities_router
 from .storage import connect_postgres, connect_redis
 
@@ -61,6 +62,7 @@ app.include_router(vulnerabilities_router)
 app.include_router(syslog_router)
 app.include_router(platform_router)
 app.include_router(systems_router)
+app.include_router(telegram_router)
 
 
 @app.exception_handler(RequestValidationError)
@@ -86,6 +88,7 @@ async def validation_error(request: Request, error: RequestValidationError):
             "/platform",
             "/systems",
             "/auth/password",
+            "/telegram",
         )
     ):
         # Never echo questions or document metadata back in validation errors.

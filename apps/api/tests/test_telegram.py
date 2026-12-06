@@ -1,0 +1,410 @@
+import unittest
+from datetime import UTC, datetime
+from unittest import mock
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+
+from sentinel_api import telegram, telegram_bot as bot
+from sentinel_api.auth import Account, account
+from sentinel_api.main import app
+
+AT = datetime(2026, 12, 6, 9, 30, tzinfo=UTC)
+
+
+def snapshot(**overrides) -> dict:
+    base = {
+        "assets": 6,
+        "down": 0,
+        "alerts": 0,
+        "unreviewed": 0,
+        "incidents": 0,
+        "critical": 0,
+        "vulns": 0,
+        "overdue": 0,
+        "syslog_errors": 0,
+        "alert_rows": [],
+        "incident_rows": [],
+        "vuln_rows": [],
+    }
+    return {**base, **overrides}
+
+
+BUSY = snapshot(
+    down=2,
+    alerts=2,
+    unreviewed=1,
+    incidents=1,
+    critical=1,
+    vulns=1,
+    overdue=1,
+    alert_rows=[
+        {"device_name": "Core <switch>", "opened_at": AT, "acknowledged_at": None},
+        {"device_name": "Edge router", "opened_at": AT, "acknowledged_at": AT},
+    ],
+    incident_rows=[
+        {
+            "seq": 4,
+            "title": "Suspicious login",
+            "severity": "critical",
+            "status": "investigating",
+            "created_at": AT,
+        }
+    ],
+    vuln_rows=[{"title": "OpenSSH CVE", "severity": "high", "due_at": AT}],
+)
+
+
+class CodeTests(unittest.TestCase):
+    def test_codes_are_readable_and_strict(self):
+        for _ in range(200):
+            code = telegram.new_code()
+            self.assertEqual(len(code), 8)
+            self.assertTrue(set(code) <= set(telegram.CODE_ALPHABET))
+        self.assertEqual(telegram.normalize_code(" abcd-2345 "), "ABCD2345")
+        for bad in (
+            "",
+            "ABCD234",
+            "ABCD23456",
+            "ABCD234O",
+            "ABCD2341",
+            "abcd 23;5",
+            "' OR 1=1",
+        ):
+            self.assertIsNone(telegram.normalize_code(bad), bad)
+
+    def test_parse(self):
+        self.assertEqual(bot.parse("/start ABCD2345"), ("start", "ABCD2345"))
+        self.assertEqual(bot.parse("/Status@NazarBot"), ("status", ""))
+        self.assertEqual(bot.parse("abcd2345"), ("link", "abcd2345"))
+        self.assertEqual(bot.parse("hello"), ("", "hello"))
+
+    def test_language_of(self):
+        self.assertEqual(bot.language_of("ru-RU"), "ru")
+        self.assertEqual(bot.language_of("en"), "en")
+        self.assertEqual(bot.language_of(None), "uz")
+        self.assertEqual(bot.language_of("uz"), "uz")
+
+
+class RenderTests(unittest.TestCase):
+    def test_every_locale_has_every_text(self):
+        for locale in ("uz", "ru"):
+            self.assertEqual(set(bot.T[locale]), set(bot.T["en"]), locale)
+            for key, value in bot.T["en"].items():
+                if isinstance(value, dict):
+                    self.assertEqual(set(bot.T[locale][key]), set(value), (locale, key))
+
+    def test_easy_says_all_good_in_plain_words(self):
+        self.assertEqual(
+            bot.render_status(snapshot(), "easy", "uz", "lab"),
+            "✅ Hammasi joyida. 6 ta qurilma kuzatilmoqda.",
+        )
+
+    def test_easy_names_the_problems(self):
+        text = bot.render_status(BUSY, "easy", "en", "lab")
+        self.assertIn("2 devices are not responding", text)
+        self.assertIn(
+            "Core &lt;switch&gt;", text
+        )  # escaped: no HTML injection through device names
+        self.assertIn("1 critical security incidents", text)
+        self.assertNotIn("Syslog", text)
+
+    def test_professional_counts_and_honest_labels(self):
+        text = bot.render_status(BUSY, "professional", "ru", "Лаб")
+        self.assertIn("Не отвечают: <b>2</b>", text)
+        self.assertIn("демо", text)
+        self.assertIn("SIEM/EDR не подключены", text)
+        self.assertNotIn("INC-0004", text)
+
+    def test_expert_adds_items(self):
+        text = bot.render_status(BUSY, "expert", "en", "lab", None)
+        self.assertIn("INC-0004", text)
+        self.assertIn("investigating", text)
+        self.assertIn("06.12 09:30 UTC", text)
+
+    def test_lists_and_limits(self):
+        many = snapshot(
+            alerts=15,
+            alert_rows=[
+                {"device_name": f"d{i}", "opened_at": AT, "acknowledged_at": None}
+                for i in range(10)
+            ],
+        )
+        easy = bot.render_alerts(many, "easy", "en")
+        self.assertIn("… and 12 more", easy)
+        self.assertIn("… and 5 more", bot.render_alerts(many, "professional", "en"))
+        self.assertEqual(
+            bot.render_incidents(snapshot(), "easy", "uz"), "✅ Faol hodisa yo‘q."
+        )
+        self.assertIn(
+            "due 06.12 09:30 UTC", bot.render_vulns(BUSY, "professional", "en")
+        )
+        self.assertNotIn("due", bot.render_vulns(BUSY, "easy", "en"))
+
+    def test_news(self):
+        news = {
+            "alerts": [{"device_name": "Core", "opened_at": AT}],
+            "incidents": [
+                {"seq": 7, "title": "<b>x</b>", "severity": "high", "created_at": AT}
+            ],
+        }
+        texts = bot.render_news(news, "uz")
+        self.assertEqual(len(texts), 2)
+        self.assertIn("INC-0007", texts[1])
+        self.assertIn("&lt;b&gt;x&lt;/b&gt;", texts[1])
+        flood = {
+            "alerts": [{"device_name": f"d{i}", "opened_at": AT} for i in range(20)],
+            "incidents": [],
+        }
+        self.assertEqual(len(bot.render_news(flood, "en")), 10)
+
+    def test_never_mentions_addresses(self):
+        # The snapshot query selects no address column; the renderers have nothing to leak.
+        self.assertNotIn("address", telegram.snapshot.__code__.co_consts.__repr__())
+
+
+class FakeApi:
+    def __init__(self):
+        self.sent = []
+
+    def call(self, method, payload=None, timeout=15):
+        self.sent.append((method, payload))
+        return True
+
+
+class DispatchTests(unittest.TestCase):
+    def setUp(self):
+        self.api = FakeApi()
+        self.bot = bot.Bot(self.api)
+        patcher = mock.patch.object(bot, "counted", return_value=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def texts(self):
+        return [p["text"] for m, p in self.api.sent if m == "sendMessage"]
+
+    def test_groups_are_refused_without_touching_data(self):
+        with mock.patch.object(bot, "connect_postgres") as db:
+            self.bot.handle(
+                {
+                    "message": {
+                        "chat": {"id": -100, "type": "group"},
+                        "from": {"language_code": "ru"},
+                        "text": "/status",
+                    }
+                }
+            )
+            db.assert_not_called()
+        self.assertEqual(self.texts(), [bot.T["ru"]["private_only"]])
+
+    def test_unlinked_chat_sees_no_data(self):
+        with (
+            mock.patch.object(bot, "connect_postgres"),
+            mock.patch.object(bot, "linked_chat", return_value=None),
+            mock.patch.object(bot, "snapshot") as snap,
+        ):
+            self.bot.handle(
+                {
+                    "message": {
+                        "chat": {"id": 5, "type": "private"},
+                        "from": {},
+                        "text": "/status",
+                    }
+                }
+            )
+            snap.assert_not_called()
+        self.assertEqual(self.texts(), [bot.T["uz"]["not_linked"]])
+
+    def test_wrong_code_is_refused(self):
+        with (
+            mock.patch.object(bot, "connect_postgres"),
+            mock.patch.object(bot, "linked_chat", return_value=None),
+            mock.patch.object(bot, "redeem_code", return_value=None) as redeem,
+            mock.patch.object(bot, "bind_chat") as bind,
+        ):
+            self.bot.handle(
+                {
+                    "message": {
+                        "chat": {"id": 5, "type": "private"},
+                        "from": {"language_code": "en"},
+                        "text": "/start WXYZ2345",
+                    }
+                }
+            )
+            redeem.assert_called_once_with("WXYZ2345")
+            bind.assert_not_called()
+        self.assertEqual(self.texts(), [bot.T["en"]["bad_code"]])
+
+    def test_malformed_code_never_reaches_redis(self):
+        with (
+            mock.patch.object(bot, "connect_postgres"),
+            mock.patch.object(bot, "linked_chat", return_value=None),
+            mock.patch.object(bot, "redeem_code") as redeem,
+        ):
+            self.bot.handle(
+                {
+                    "message": {
+                        "chat": {"id": 5, "type": "private"},
+                        "from": {},
+                        "text": "/link ' OR 1=1",
+                    }
+                }
+            )
+            redeem.assert_not_called()
+
+    def test_link_attempts_are_limited(self):
+        with (
+            mock.patch.object(bot, "counted", side_effect=[True, False]),
+            mock.patch.object(bot, "connect_postgres"),
+            mock.patch.object(bot, "linked_chat", return_value=None),
+            mock.patch.object(bot, "redeem_code") as redeem,
+        ):
+            self.bot.handle(
+                {
+                    "message": {
+                        "chat": {"id": 5, "type": "private"},
+                        "from": {},
+                        "text": "/link ABCD2345",
+                    }
+                }
+            )
+            redeem.assert_not_called()
+        self.assertEqual(self.texts(), [bot.T["uz"]["too_many"]])
+
+    def test_good_code_links_and_logs(self):
+        account_id, org_id = uuid4(), uuid4()
+        link = {
+            "account_id": account_id,
+            "chat_id": 5,
+            "mode": "easy",
+            "locale": "en",
+            "notify": True,
+            "username": "ali",
+            "org_id": org_id,
+            "role": "viewer",
+            "notified_until": AT,
+        }
+        with (
+            mock.patch.object(bot, "connect_postgres"),
+            mock.patch.object(bot, "linked_chat", return_value=None),
+            mock.patch.object(
+                bot, "redeem_code", return_value=(account_id, "en", "easy")
+            ),
+            mock.patch.object(bot, "bind_chat", return_value=link) as bind,
+            mock.patch.object(bot, "write_event") as event,
+        ):
+            self.bot.handle(
+                {
+                    "message": {
+                        "chat": {"id": 5, "type": "private"},
+                        "from": {},
+                        "text": "abcd 2345",
+                    }
+                }
+            )
+            self.assertEqual(bind.call_args.args[1:], (account_id, 5, "en", "easy"))
+            self.assertEqual(
+                event.call_args.args[:3], (org_id, "auth", "telegram.linked")
+            )
+        self.assertIn("Connected: <b>ali</b>", self.texts()[0])
+
+    def test_status_uses_the_linked_organization(self):
+        org_id = uuid4()
+        link = {
+            "account_id": uuid4(),
+            "chat_id": 5,
+            "mode": "easy",
+            "locale": "uz",
+            "notify": True,
+            "username": "ali",
+            "org_id": org_id,
+            "role": "viewer",
+            "notified_until": AT,
+        }
+        with (
+            mock.patch.object(bot, "connect_postgres"),
+            mock.patch.object(bot, "linked_chat", return_value=link),
+            mock.patch.object(bot, "snapshot", return_value=snapshot()) as snap,
+            mock.patch.object(bot, "org_name", return_value="lab"),
+        ):
+            self.bot.handle(
+                {
+                    "callback_query": {
+                        "id": "q",
+                        "data": "v:status",
+                        "from": {},
+                        "message": {"chat": {"id": 5, "type": "private"}},
+                    }
+                }
+            )
+            self.assertEqual(snap.call_args.args[1], org_id)
+        self.assertIn("Hammasi joyida", self.texts()[0])
+
+    def test_settings_reject_unknown_values(self):
+        link = {
+            "account_id": uuid4(),
+            "chat_id": 5,
+            "mode": "easy",
+            "locale": "uz",
+            "notify": True,
+            "username": "ali",
+            "org_id": uuid4(),
+            "role": "viewer",
+            "notified_until": AT,
+        }
+        with (
+            mock.patch.object(bot, "connect_postgres") as db,
+            mock.patch.object(bot, "linked_chat", return_value=link),
+        ):
+            self.bot.handle(
+                {
+                    "callback_query": {
+                        "id": "q",
+                        "data": "m:root",
+                        "from": {},
+                        "message": {"chat": {"id": 5, "type": "private"}},
+                    }
+                }
+            )
+            connection = db.return_value.__enter__.return_value
+            connection.execute.assert_not_called()
+
+
+class TransportTests(unittest.TestCase):
+    def test_errors_never_carry_the_token(self):
+        api = bot.TelegramApi("123:SECRET-TOKEN", base="http://127.0.0.1:9")
+        with self.assertRaises(bot.TelegramError) as caught:
+            api.call("getMe", timeout=1)
+        self.assertNotIn("SECRET", str(caught.exception))
+
+
+class RouteTests(unittest.TestCase):
+    def test_routes_need_a_session_and_membership(self):
+        client = TestClient(app)
+        for method, path in (
+            ("get", "/telegram/link"),
+            ("post", "/telegram/link-code"),
+            ("delete", "/telegram/link"),
+            ("patch", "/telegram/link"),
+        ):
+            self.assertEqual(getattr(client, method)(path).status_code, 401, path)
+        app.dependency_overrides[account] = lambda: Account(
+            id=uuid4(), username="p", password_change_required=True
+        )
+        try:
+            self.assertEqual(
+                TestClient(app).post("/telegram/link-code", json={}).status_code, 403
+            )
+        finally:
+            app.dependency_overrides.clear()
+
+    def test_settings_input_is_strict(self):
+        from pydantic import ValidationError
+
+        for bad in ({"mode": "root"}, {"locale": "de"}, {"chat_id": 1}):
+            with self.assertRaises(ValidationError):
+                telegram.SettingsInput(**bad)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -303,6 +303,7 @@ function AccountMenu({ locale, mode, theme, account, role, signOut, onMode, onTh
             </select>
           </label>
           <Link className="menu-link" href={`/${locale}/account/password`}>{t.shell.changePassword}</Link>
+          <Link className="menu-link" href={`/${locale}/account/telegram`}>Telegram</Link>
           <form action={signOut} className="menu-signout">
             <Submit label={t.shell.signOut} pending={t.shell.pending} className="btn" />
           </form>

@@ -1,0 +1,878 @@
+"""Nazar Telegram bot: read-only status, lists and push notifications in three modes and three languages.
+
+Runs as its own container (`--profile telegram`) with outbound access to api.telegram.org only through
+long polling: no public webhook, no inbound port. It never changes anything in Nazar.
+
+Security notes:
+- The token is read from TELEGRAM_BOT_TOKEN and never logged (the request URL contains it).
+- Only private chats are served; groups and channels get a refusal, so a status never lands in a group.
+- A chat sees data only after it is linked with a one-time code from the web Profile, and only while the
+  account is enabled, has a password of its own and belongs to an organization.
+- Messages carry names, counts and times; IP addresses are never sent.
+"""
+
+import html
+import json
+import os
+import signal
+import sys
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+import psycopg
+from redis.exceptions import RedisError
+
+from .activity import write_event
+from .storage import connect_postgres, connect_redis
+from .telegram import (
+    bind_chat,
+    chats_to_notify,
+    linked_chat,
+    news_since,
+    normalize_code,
+    redeem_code,
+    snapshot,
+)
+
+POLL_SECONDS = 10
+NOTIFY_EVERY = 30
+LINK_ATTEMPTS = 5
+MESSAGES_PER_MINUTE = 30
+MODES = ("easy", "professional", "expert")
+LOCALES = ("uz", "ru", "en")
+
+# ---------- texts ----------
+
+T = {
+    "uz": {
+        "welcome": "Assalomu alaykum! Men <b>Nazar</b> botiman: tarmoq, serverlar va kiberxavfsizlik holatini shu yerda ko‘rsataman.\n\nUlash uchun: Nazar → <b>Profil → Telegram</b> bo‘limida kod oling va shu yerga yuboring (masalan <code>/link ABCD2345</code>) yoki u yerdagi havolani bosing.",
+        "linked": "✅ Ulandi: <b>{user}</b>. Endi holatni so‘rashingiz mumkin.",
+        "bad_code": "❌ Kod noto‘g‘ri yoki muddati o‘tgan. Profil → Telegram bo‘limida yangi kod oling.",
+        "too_many": "⏳ Juda ko‘p urinish. 10 daqiqadan keyin qayta urinib ko‘ring.",
+        "slow_down": "⏳ Juda tez. Bir daqiqadan keyin yozing.",
+        "not_linked": "Bu chat hali Nazar hisobiga ulanmagan. Profil → Telegram bo‘limida kod oling.",
+        "private_only": "Xavfsizlik uchun Nazar faqat shaxsiy chatda ishlaydi.",
+        "unavailable": "⚠️ Nazar hozir javob bera olmayapti. Birozdan keyin qayta urinib ko‘ring.",
+        "unknown": "Buyruqni tushunmadim. Pastdagi tugmalardan foydalaning.",
+        "menu": "Nima ko‘rsatay?",
+        "b_status": "📊 Holat",
+        "b_alerts": "🔔 Ogohlantirishlar",
+        "b_incidents": "🛡 Hodisalar",
+        "b_vulns": "🐞 Zaifliklar",
+        "b_settings": "⚙️ Sozlamalar",
+        "b_back": "⬅️ Menyu",
+        "b_unlink": "🔌 Uzish",
+        "b_yes": "Ha, uzish",
+        "notify_on": "🔔 Xabarnoma: yoqilgan",
+        "notify_off": "🔕 Xabarnoma: o‘chiq",
+        "settings": "⚙️ <b>Sozlamalar</b>\nRejim: <b>{mode}</b> · Til: <b>{lang}</b>\nRejim javob batafsilligini o‘zgartiradi, ruxsatlarni emas.",
+        "unlink_ask": "Bu chatni Nazar hisobidan uzaymi? Keyin qayta ulash uchun yangi kod kerak bo‘ladi.",
+        "unlinked": "🔌 Chat uzildi. Qayta ulash uchun Profil → Telegram bo‘limida kod oling.",
+        "saved": "✅ Saqlandi.",
+        "modes": {"easy": "Oddiy", "professional": "Professional", "expert": "Ekspert"},
+        "all_good": "✅ Hammasi joyida. {assets} ta qurilma kuzatilmoqda.",
+        "down": "🔴 {n} ta qurilma javob bermayapti: {names}",
+        "unreviewed": "🔔 {n} ta ogohlantirish ko‘rib chiqilmagan",
+        "critical": "🛡 {n} ta kritik xavfsizlik hodisasi ochiq",
+        "incidents_open": "🛡 {n} ta hodisa tekshirilmoqda",
+        "overdue": "🐞 {n} ta zaiflikning tuzatish muddati o‘tgan",
+        "status_title": "📊 <b>Nazar holati</b> · {org}",
+        "k_assets": "Qurilmalar",
+        "k_down": "Javob bermayapti",
+        "k_alerts": "Ochiq ogohlantirishlar",
+        "k_unreviewed": "ko‘rilmagan",
+        "k_incidents": "Faol hodisalar",
+        "k_critical": "kritik",
+        "k_vulns": "Ochiq zaifliklar",
+        "k_overdue": "muddati o‘tgan",
+        "k_syslog": "Syslog xatolari (24 soat)",
+        "demo": "Monitoring ma’lumoti simulyatsiya qilingan kollektordan (demo).",
+        "siem": "SIEM/EDR ulanmagan: hujumlar haqida ma’lumot yetarli emas.",
+        "alerts_title": "🔔 <b>Ochiq ogohlantirishlar</b> ({n})",
+        "no_alerts": "✅ Ochiq ogohlantirish yo‘q.",
+        "alert_line": "{mark} {name} — javob bermayapti, {when}",
+        "incidents_title": "🛡 <b>Faol hodisalar</b> ({n})",
+        "no_incidents": "✅ Faol hodisa yo‘q.",
+        "vulns_title": "🐞 <b>Ochiq zaifliklar</b> ({n})",
+        "no_vulns": "✅ Ochiq zaiflik yo‘q.",
+        "due": "muddat {when}",
+        "new_alert": "🔔 <b>Yangi ogohlantirish</b>\n{name} javob bermayapti ({when}).",
+        "new_incident": "🛡 <b>Yangi hodisa {ref}</b> ({sev})\n{title}",
+        "more": "… va yana {n} ta",
+        "sev": {
+            "critical": "kritik",
+            "high": "yuqori",
+            "medium": "o‘rta",
+            "low": "past",
+        },
+        "st": {
+            "open": "yangi",
+            "triage": "baholanmoqda",
+            "investigating": "tekshirilmoqda",
+            "contained": "cheklangan",
+            "in_progress": "jarayonda",
+        },
+        "reviewed": "ko‘rilgan",
+    },
+    "ru": {
+        "welcome": "Здравствуйте! Я бот <b>Nazar</b>: показываю состояние сети, серверов и кибербезопасности.\n\nЧтобы подключить: в Nazar откройте <b>Профиль → Telegram</b>, получите код и отправьте его сюда (например <code>/link ABCD2345</code>) или нажмите ссылку оттуда.",
+        "linked": "✅ Подключено: <b>{user}</b>. Теперь можно запрашивать состояние.",
+        "bad_code": "❌ Код неверный или истёк. Получите новый в Профиль → Telegram.",
+        "too_many": "⏳ Слишком много попыток. Попробуйте через 10 минут.",
+        "slow_down": "⏳ Слишком часто. Напишите через минуту.",
+        "not_linked": "Этот чат ещё не подключён к учётной записи Nazar. Получите код в Профиль → Telegram.",
+        "private_only": "В целях безопасности Nazar работает только в личном чате.",
+        "unavailable": "⚠️ Nazar сейчас не отвечает. Попробуйте чуть позже.",
+        "unknown": "Не понял команду. Используйте кнопки ниже.",
+        "menu": "Что показать?",
+        "b_status": "📊 Состояние",
+        "b_alerts": "🔔 Оповещения",
+        "b_incidents": "🛡 Инциденты",
+        "b_vulns": "🐞 Уязвимости",
+        "b_settings": "⚙️ Настройки",
+        "b_back": "⬅️ Меню",
+        "b_unlink": "🔌 Отключить",
+        "b_yes": "Да, отключить",
+        "notify_on": "🔔 Уведомления: вкл.",
+        "notify_off": "🔕 Уведомления: выкл.",
+        "settings": "⚙️ <b>Настройки</b>\nРежим: <b>{mode}</b> · Язык: <b>{lang}</b>\nРежим меняет подробность ответов, а не права.",
+        "unlink_ask": "Отключить этот чат от учётной записи Nazar? Для повторного подключения понадобится новый код.",
+        "unlinked": "🔌 Чат отключён. Чтобы подключить снова, получите код в Профиль → Telegram.",
+        "saved": "✅ Сохранено.",
+        "modes": {
+            "easy": "Простой",
+            "professional": "Профессиональный",
+            "expert": "Эксперт",
+        },
+        "all_good": "✅ Всё в порядке. Под наблюдением устройств: {assets}.",
+        "down": "🔴 Не отвечают устройства ({n}): {names}",
+        "unreviewed": "🔔 Непросмотренных оповещений: {n}",
+        "critical": "🛡 Открытых критических инцидентов: {n}",
+        "incidents_open": "🛡 Инцидентов в работе: {n}",
+        "overdue": "🐞 Уязвимостей с просроченным сроком: {n}",
+        "status_title": "📊 <b>Состояние Nazar</b> · {org}",
+        "k_assets": "Устройства",
+        "k_down": "Не отвечают",
+        "k_alerts": "Открытые оповещения",
+        "k_unreviewed": "не просмотрено",
+        "k_incidents": "Активные инциденты",
+        "k_critical": "критических",
+        "k_vulns": "Открытые уязвимости",
+        "k_overdue": "просрочено",
+        "k_syslog": "Ошибки syslog (24 ч)",
+        "demo": "Данные мониторинга — от смоделированного коллектора (демо).",
+        "siem": "SIEM/EDR не подключены: данных об атаках недостаточно.",
+        "alerts_title": "🔔 <b>Открытые оповещения</b> ({n})",
+        "no_alerts": "✅ Открытых оповещений нет.",
+        "alert_line": "{mark} {name} — не отвечает, {when}",
+        "incidents_title": "🛡 <b>Активные инциденты</b> ({n})",
+        "no_incidents": "✅ Активных инцидентов нет.",
+        "vulns_title": "🐞 <b>Открытые уязвимости</b> ({n})",
+        "no_vulns": "✅ Открытых уязвимостей нет.",
+        "due": "срок {when}",
+        "new_alert": "🔔 <b>Новое оповещение</b>\n{name} не отвечает ({when}).",
+        "new_incident": "🛡 <b>Новый инцидент {ref}</b> ({sev})\n{title}",
+        "more": "… и ещё {n}",
+        "sev": {
+            "critical": "критический",
+            "high": "высокий",
+            "medium": "средний",
+            "low": "низкий",
+        },
+        "st": {
+            "open": "новый",
+            "triage": "оценка",
+            "investigating": "расследование",
+            "contained": "сдержан",
+            "in_progress": "в работе",
+        },
+        "reviewed": "просмотрено",
+    },
+    "en": {
+        "welcome": "Hello! I am the <b>Nazar</b> bot: I show the state of your network, servers and cybersecurity.\n\nTo connect: in Nazar open <b>Profile → Telegram</b>, get a code and send it here (for example <code>/link ABCD2345</code>), or tap the link there.",
+        "linked": "✅ Connected: <b>{user}</b>. You can ask for the status now.",
+        "bad_code": "❌ The code is wrong or has expired. Get a new one in Profile → Telegram.",
+        "too_many": "⏳ Too many attempts. Try again in 10 minutes.",
+        "slow_down": "⏳ Too fast. Write again in a minute.",
+        "not_linked": "This chat is not connected to a Nazar account yet. Get a code in Profile → Telegram.",
+        "private_only": "For security, Nazar works only in a private chat.",
+        "unavailable": "⚠️ Nazar is not answering right now. Try again a little later.",
+        "unknown": "I did not understand that. Use the buttons below.",
+        "menu": "What should I show?",
+        "b_status": "📊 Status",
+        "b_alerts": "🔔 Alerts",
+        "b_incidents": "🛡 Incidents",
+        "b_vulns": "🐞 Vulnerabilities",
+        "b_settings": "⚙️ Settings",
+        "b_back": "⬅️ Menu",
+        "b_unlink": "🔌 Disconnect",
+        "b_yes": "Yes, disconnect",
+        "notify_on": "🔔 Notifications: on",
+        "notify_off": "🔕 Notifications: off",
+        "settings": "⚙️ <b>Settings</b>\nMode: <b>{mode}</b> · Language: <b>{lang}</b>\nThe mode changes how detailed answers are, never permissions.",
+        "unlink_ask": "Disconnect this chat from the Nazar account? Connecting again will need a new code.",
+        "unlinked": "🔌 Chat disconnected. To connect again, get a code in Profile → Telegram.",
+        "saved": "✅ Saved.",
+        "modes": {"easy": "Easy", "professional": "Professional", "expert": "Expert"},
+        "all_good": "✅ All good. {assets} devices are being watched.",
+        "down": "🔴 {n} devices are not responding: {names}",
+        "unreviewed": "🔔 {n} alerts are not reviewed yet",
+        "critical": "🛡 {n} critical security incidents are open",
+        "incidents_open": "🛡 {n} incidents are being worked on",
+        "overdue": "🐞 {n} vulnerabilities are past their fix date",
+        "status_title": "📊 <b>Nazar status</b> · {org}",
+        "k_assets": "Devices",
+        "k_down": "Not responding",
+        "k_alerts": "Open alerts",
+        "k_unreviewed": "unreviewed",
+        "k_incidents": "Active incidents",
+        "k_critical": "critical",
+        "k_vulns": "Open vulnerabilities",
+        "k_overdue": "overdue",
+        "k_syslog": "Syslog errors (24 h)",
+        "demo": "Monitoring data comes from the simulated collector (demo).",
+        "siem": "No SIEM/EDR connected: not enough data about attacks.",
+        "alerts_title": "🔔 <b>Open alerts</b> ({n})",
+        "no_alerts": "✅ No open alerts.",
+        "alert_line": "{mark} {name} — not responding, {when}",
+        "incidents_title": "🛡 <b>Active incidents</b> ({n})",
+        "no_incidents": "✅ No active incidents.",
+        "vulns_title": "🐞 <b>Open vulnerabilities</b> ({n})",
+        "no_vulns": "✅ No open vulnerabilities.",
+        "due": "due {when}",
+        "new_alert": "🔔 <b>New alert</b>\n{name} is not responding ({when}).",
+        "new_incident": "🛡 <b>New incident {ref}</b> ({sev})\n{title}",
+        "more": "… and {n} more",
+        "sev": {
+            "critical": "critical",
+            "high": "high",
+            "medium": "medium",
+            "low": "low",
+        },
+        "st": {
+            "open": "new",
+            "triage": "triage",
+            "investigating": "investigating",
+            "contained": "contained",
+            "in_progress": "in progress",
+        },
+        "reviewed": "reviewed",
+    },
+}
+LANGUAGE_NAMES = {"uz": "O‘zbekcha", "ru": "Русский", "en": "English"}
+SEV_MARK = {"critical": "🟥", "high": "🟧", "medium": "🟨", "low": "🟦"}
+
+
+def zone() -> ZoneInfo | None:
+    try:
+        return ZoneInfo(os.getenv("TELEGRAM_TIMEZONE", "Asia/Tashkent"))
+    except (ZoneInfoNotFoundError, ValueError):
+        return None
+
+
+def when(value: datetime, tz: ZoneInfo | None = None) -> str:
+    local = value.astimezone(tz) if tz else value.astimezone(UTC)
+    return local.strftime("%d.%m %H:%M") + ("" if tz else " UTC")
+
+
+def esc(value) -> str:
+    return html.escape(str(value), quote=False)
+
+
+def language_of(code: str | None) -> str:
+    code = (code or "").lower()
+    return "ru" if code.startswith("ru") else "en" if code.startswith("en") else "uz"
+
+
+# ---------- rendering (pure: unit-tested) ----------
+
+
+def render_status(s: dict, mode: str, locale: str, org: str, tz=None) -> str:
+    t = T[locale]
+    if mode == "easy":
+        lines = []
+        down_names = [a["device_name"] for a in s["alert_rows"]][:3]
+        if s["down"]:
+            lines.append(
+                t["down"].format(n=s["down"], names=esc(", ".join(down_names)))
+            )
+        if s["critical"]:
+            lines.append(t["critical"].format(n=s["critical"]))
+        elif s["incidents"]:
+            lines.append(t["incidents_open"].format(n=s["incidents"]))
+        if s["overdue"]:
+            lines.append(t["overdue"].format(n=s["overdue"]))
+        if not lines:
+            lines.append(t["all_good"].format(assets=s["assets"]))
+        return "\n".join(lines)
+    rows = [
+        t["status_title"].format(org=esc(org)),
+        "",
+        f"{t['k_assets']}: <b>{s['assets']}</b> · {t['k_down']}: <b>{s['down']}</b>",
+        f"{t['k_alerts']}: <b>{s['alerts']}</b> ({t['k_unreviewed']}: {s['unreviewed']})",
+        f"{t['k_incidents']}: <b>{s['incidents']}</b> ({t['k_critical']}: {s['critical']})",
+        f"{t['k_vulns']}: <b>{s['vulns']}</b> ({t['k_overdue']}: {s['overdue']})",
+        f"{t['k_syslog']}: <b>{s['syslog_errors']}</b>",
+    ]
+    if mode == "expert":
+        if s["incident_rows"]:
+            rows += ["", render_incidents(s, mode, locale, tz)]
+        if s["alert_rows"]:
+            rows += ["", render_alerts(s, mode, locale, tz)]
+    rows += ["", f"<i>{t['demo']}</i>", f"<i>{t['siem']}</i>"]
+    return "\n".join(rows)
+
+
+def limited(lines: list[str], total: int, mode: str, locale: str) -> list[str]:
+    keep = 3 if mode == "easy" else 10
+    shown = lines[:keep]
+    if total > len(shown):
+        shown.append(T[locale]["more"].format(n=total - len(shown)))
+    return shown
+
+
+def render_alerts(s: dict, mode: str, locale: str, tz=None) -> str:
+    t = T[locale]
+    if not s["alerts"]:
+        return t["no_alerts"]
+    lines = []
+    for a in s["alert_rows"]:
+        mark = "☑️" if a["acknowledged_at"] else "🔴"
+        line = t["alert_line"].format(
+            mark=mark, name=esc(a["device_name"]), when=when(a["opened_at"], tz)
+        )
+        if mode == "expert" and a["acknowledged_at"]:
+            line += f" ({t['reviewed']})"
+        lines.append(line)
+    body = limited(lines, s["alerts"], mode, locale)
+    footer = [] if mode == "easy" else ["", f"<i>{t['demo']}</i>"]
+    return "\n".join([t["alerts_title"].format(n=s["alerts"]), *body, *footer])
+
+
+def render_incidents(s: dict, mode: str, locale: str, tz=None) -> str:
+    t = T[locale]
+    if not s["incidents"]:
+        return t["no_incidents"]
+    lines = []
+    for i in s["incident_rows"]:
+        ref = f"INC-{i['seq']:04d}"
+        if mode == "easy":
+            lines.append(f"{SEV_MARK.get(i['severity'], '•')} {esc(i['title'])}")
+        else:
+            extra = (
+                f" · {t['st'].get(i['status'], i['status'])} · {when(i['created_at'], tz)}"
+                if mode == "expert"
+                else ""
+            )
+            lines.append(
+                f"{SEV_MARK.get(i['severity'], '•')} <b>{ref}</b> {esc(i['title'])} ({t['sev'][i['severity']]}){extra}"
+            )
+    return "\n".join(
+        [
+            t["incidents_title"].format(n=s["incidents"]),
+            *limited(lines, s["incidents"], mode, locale),
+        ]
+    )
+
+
+def render_vulns(s: dict, mode: str, locale: str, tz=None) -> str:
+    t = T[locale]
+    if not s["vulns"]:
+        return t["no_vulns"]
+    lines = []
+    for v in s["vuln_rows"]:
+        line = f"{SEV_MARK.get(v['severity'], '•')} {esc(v['title'])}"
+        if mode != "easy":
+            line += f" ({t['sev'][v['severity']]}, {t['due'].format(when=when(v['due_at'], tz))})"
+        lines.append(line)
+    return "\n".join(
+        [
+            t["vulns_title"].format(n=s["vulns"]),
+            *limited(lines, s["vulns"], mode, locale),
+        ]
+    )
+
+
+def render_news(news: dict, locale: str, tz=None) -> list[str]:
+    t = T[locale]
+    out = [
+        t["new_alert"].format(name=esc(a["device_name"]), when=when(a["opened_at"], tz))
+        for a in news["alerts"]
+    ]
+    out += [
+        t["new_incident"].format(
+            ref=f"INC-{i['seq']:04d}",
+            sev=t["sev"][i["severity"]],
+            title=esc(i["title"]),
+        )
+        for i in news["incidents"]
+    ]
+    if len(out) > 10:
+        out = out[:9] + [t["more"].format(n=len(out) - 9)]
+    return out
+
+
+def menu(locale: str) -> dict:
+    t = T[locale]
+    button = lambda key, data: {"text": t[key], "callback_data": data}  # noqa: E731
+    return {
+        "inline_keyboard": [
+            [button("b_status", "v:status"), button("b_alerts", "v:alerts")],
+            [button("b_incidents", "v:incidents"), button("b_vulns", "v:vulns")],
+            [button("b_settings", "v:settings")],
+        ]
+    }
+
+
+def settings_keyboard(link: dict) -> dict:
+    t = T[link["locale"]]
+    mode_row = [
+        {
+            "text": ("● " if m == link["mode"] else "") + t["modes"][m],
+            "callback_data": f"m:{m}",
+        }
+        for m in MODES
+    ]
+    lang_row = [
+        {
+            "text": ("● " if code == link["locale"] else "") + LANGUAGE_NAMES[code],
+            "callback_data": f"l:{code}",
+        }
+        for code in LOCALES
+    ]
+    notify = {
+        "text": t["notify_on"] if link["notify"] else t["notify_off"],
+        "callback_data": "n:off" if link["notify"] else "n:on",
+    }
+    return {
+        "inline_keyboard": [
+            mode_row,
+            lang_row,
+            [notify],
+            [
+                {"text": t["b_unlink"], "callback_data": "u:ask"},
+                {"text": t["b_back"], "callback_data": "v:menu"},
+            ],
+        ]
+    }
+
+
+def parse(text: str) -> tuple[str, str]:
+    """'/link@NazarBot abc' → ('link', 'abc'). Plain text that looks like a code counts as /link."""
+    text = (text or "").strip()
+    if not text.startswith("/"):
+        return ("link", text) if normalize_code(text) else ("", text)
+    head, _, rest = text.partition(" ")
+    return head[1:].split("@", 1)[0].lower(), rest.strip()
+
+
+COMMANDS = {
+    "status": "status",
+    "holat": "status",
+    "alerts": "alerts",
+    "incidents": "incidents",
+    "vulns": "vulns",
+    "settings": "settings",
+    "menu": "menu",
+    "help": "menu",
+}
+
+# ---------- Telegram transport ----------
+
+
+class TelegramError(Exception):
+    def __init__(self, message: str, retry_after: int = 0):
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
+class TelegramApi:
+    def __init__(self, token: str, base: str = "https://api.telegram.org"):
+        self._url = f"{base}/bot{token}/"
+
+    def call(self, method: str, payload: dict | None = None, timeout: float = 15):
+        request = Request(
+            self._url + method,
+            data=json.dumps(payload or {}).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        try:
+            with urlopen(request, timeout=timeout) as response:  # noqa: S310 - fixed https base
+                body = json.loads(response.read())
+        except HTTPError as error:
+            # Never include the URL: it carries the token.
+            try:
+                body = json.loads(error.read())
+            except ValueError:
+                raise TelegramError(f"HTTP {error.code}") from None
+        except (URLError, TimeoutError, OSError) as error:
+            raise TelegramError(type(error).__name__) from None
+        if not body.get("ok"):
+            retry = int((body.get("parameters") or {}).get("retry_after", 0))
+            raise TelegramError(
+                f"{method}: {body.get('error_code')} {body.get('description', '')[:120]}",
+                retry,
+            )
+        return body["result"]
+
+
+# ---------- bot ----------
+
+
+def log(message: str) -> None:
+    print(
+        f"{datetime.now(UTC).isoformat(timespec='seconds')} telegram-bot {message}",
+        flush=True,
+    )
+
+
+def counted(key: str, limit: int, window: int) -> bool:
+    """True while under the limit. Fails closed when Redis is down."""
+    try:
+        with connect_redis() as client:
+            with client.pipeline() as transaction:
+                transaction.incr(key)
+                transaction.expire(key, window, nx=True)
+                count, _ = transaction.execute()
+    except RedisError:
+        return False
+    return count <= limit
+
+
+def org_name(connection, org_id) -> str:
+    row = connection.execute(
+        "SELECT coalesce(display_name, slug, id::text) FROM organizations WHERE id = %s",
+        (org_id,),
+    ).fetchone()
+    return row[0] if row else ""
+
+
+class Bot:
+    def __init__(self, api: TelegramApi):
+        self.api = api
+        self.tz = zone()
+
+    def send(self, chat_id: int, text: str, keyboard: dict | None = None) -> None:
+        payload = {
+            "chat_id": chat_id,
+            "text": text[:4000],
+            "parse_mode": "HTML",
+            "disable_web_page_preview": True,
+        }
+        if keyboard:
+            payload["reply_markup"] = keyboard
+        for _ in range(3):
+            try:
+                self.api.call("sendMessage", payload)
+                return
+            except TelegramError as error:
+                if not error.retry_after:
+                    log(f"send failed: {error}")
+                    return
+                time.sleep(min(error.retry_after, 30))
+
+    # -- updates --
+
+    def handle(self, update: dict) -> None:
+        if "callback_query" in update:
+            query = update["callback_query"]
+            try:
+                self.api.call("answerCallbackQuery", {"callback_query_id": query["id"]})
+            except TelegramError:
+                pass
+            message = query.get("message") or {}
+            chat = message.get("chat") or {}
+            self.dispatch(chat, query.get("from") or {}, None, query.get("data") or "")
+        elif "message" in update:
+            message = update["message"]
+            self.dispatch(
+                message.get("chat") or {},
+                message.get("from") or {},
+                message.get("text") or "",
+                None,
+            )
+
+    def dispatch(
+        self, chat: dict, sender: dict, text: str | None, data: str | None
+    ) -> None:
+        chat_id = chat.get("id")
+        if not isinstance(chat_id, int):
+            return
+        fallback = language_of(sender.get("language_code"))
+        if chat.get("type") != "private":
+            self.send(chat_id, T[fallback]["private_only"])
+            return
+        if not counted(f"nazar:tg-rate:{chat_id}", MESSAGES_PER_MINUTE, 60):
+            self.send(chat_id, T[fallback]["slow_down"])
+            return
+        try:
+            with connect_postgres() as connection:
+                link = linked_chat(connection, chat_id)
+                if text is not None:
+                    command, argument = parse(text)
+                    if command == "start" and not argument and not link:
+                        self.send(chat_id, T[fallback]["welcome"])
+                    elif command in ("start", "link") and argument:
+                        self.link(connection, chat_id, argument, fallback)
+                    elif not link:
+                        self.send(chat_id, T[fallback]["not_linked"])
+                    else:
+                        self.view(
+                            connection,
+                            link,
+                            COMMANDS.get(
+                                command, "menu" if command == "start" else "unknown"
+                            ),
+                        )
+                    return
+                if not link:
+                    self.send(chat_id, T[fallback]["not_linked"])
+                    return
+                kind, _, value = (data or "").partition(":")
+                if kind == "v":
+                    self.view(connection, link, value)
+                elif kind in ("m", "l", "n"):
+                    self.change(connection, link, kind, value)
+                elif kind == "u":
+                    self.unlink(connection, link, confirmed=value == "yes")
+        except psycopg.Error as error:
+            log(f"database unavailable: {type(error).__name__}")
+            self.send(chat_id, T[fallback]["unavailable"])
+
+    def link(self, connection, chat_id: int, argument: str, locale: str) -> None:
+        if not counted(f"nazar:tg-link-attempts:{chat_id}", LINK_ATTEMPTS, 600):
+            self.send(chat_id, T[locale]["too_many"])
+            return
+        code = normalize_code(argument)
+        try:
+            redeemed = redeem_code(code) if code else None
+        except RedisError:
+            self.send(chat_id, T[locale]["unavailable"])
+            return
+        link = (
+            bind_chat(connection, *(redeemed[0], chat_id, redeemed[1], redeemed[2]))
+            if redeemed
+            else None
+        )
+        if not link:
+            self.send(chat_id, T[locale]["bad_code"])
+            return
+        write_event(
+            link["org_id"],
+            "auth",
+            "telegram.linked",
+            f"{link['username']} linked a Telegram chat",
+            level="security",
+            actor=link["username"],
+        )
+        log("chat linked")
+        t = T[link["locale"]]
+        self.send(
+            chat_id,
+            t["linked"].format(user=esc(link["username"])),
+            menu(link["locale"]),
+        )
+
+    def view(self, connection, link: dict, what: str) -> None:
+        locale, mode, chat_id = link["locale"], link["mode"], link["chat_id"]
+        t = T[locale]
+        if what == "settings":
+            self.send(
+                chat_id,
+                t["settings"].format(
+                    mode=t["modes"][mode], lang=LANGUAGE_NAMES[locale]
+                ),
+                settings_keyboard(link),
+            )
+            return
+        if what in ("menu", "unknown"):
+            self.send(
+                chat_id, t["menu"] if what == "menu" else t["unknown"], menu(locale)
+            )
+            return
+        s = snapshot(connection, link["org_id"])
+        render = {
+            "status": lambda: render_status(
+                s, mode, locale, org_name(connection, link["org_id"]), self.tz
+            ),
+            "alerts": lambda: render_alerts(s, mode, locale, self.tz),
+            "incidents": lambda: render_incidents(s, mode, locale, self.tz),
+            "vulns": lambda: render_vulns(s, mode, locale, self.tz),
+        }.get(what)
+        if render:
+            self.send(chat_id, render(), menu(locale))
+
+    def change(self, connection, link: dict, kind: str, value: str) -> None:
+        column, allowed = {
+            "m": ("mode", MODES),
+            "l": ("locale", LOCALES),
+            "n": ("notify", ("on", "off")),
+        }[kind]
+        if value not in allowed:
+            return
+        stored = value == "on" if kind == "n" else value
+        connection.execute(
+            f"UPDATE telegram_links SET {column} = %s WHERE account_id = %s",
+            (stored, link["account_id"]),
+        )
+        updated = {**link, column: stored}
+        t = T[updated["locale"]]
+        self.send(
+            link["chat_id"],
+            t["saved"]
+            + "\n"
+            + t["settings"].format(
+                mode=t["modes"][updated["mode"]], lang=LANGUAGE_NAMES[updated["locale"]]
+            ),
+            settings_keyboard(updated),
+        )
+
+    def unlink(self, connection, link: dict, confirmed: bool) -> None:
+        t = T[link["locale"]]
+        if not confirmed:
+            keyboard = {
+                "inline_keyboard": [
+                    [
+                        {"text": t["b_yes"], "callback_data": "u:yes"},
+                        {"text": t["b_back"], "callback_data": "v:settings"},
+                    ]
+                ]
+            }
+            self.send(link["chat_id"], t["unlink_ask"], keyboard)
+            return
+        connection.execute(
+            "DELETE FROM telegram_links WHERE account_id = %s", (link["account_id"],)
+        )
+        write_event(
+            link["org_id"],
+            "auth",
+            "telegram.unlinked",
+            f"{link['username']} unlinked their Telegram chat from the bot",
+            level="security",
+            actor=link["username"],
+        )
+        self.send(link["chat_id"], t["unlinked"])
+
+    # -- push --
+
+    def notify(self) -> None:
+        with connect_postgres() as connection:
+            for link in chats_to_notify(connection):
+                now = datetime.now(UTC)
+                messages = render_news(
+                    news_since(connection, link["org_id"], link["notified_until"]),
+                    link["locale"],
+                    self.tz,
+                )
+                connection.execute(
+                    "UPDATE telegram_links SET notified_until = %s WHERE account_id = %s",
+                    (now, link["account_id"]),
+                )
+                connection.commit()
+                for text in messages:
+                    self.send(link["chat_id"], text)
+
+
+def heartbeat(username: str | None) -> None:
+    path = os.getenv("WORKER_HEARTBEAT_FILE")
+    if path:
+        Path(path).touch()
+    try:
+        with connect_postgres() as connection:
+            connection.execute(
+                """INSERT INTO telegram_bot_status (id, heartbeat_at, username) VALUES (1, now(), %s)
+                   ON CONFLICT (id) DO UPDATE SET heartbeat_at = now(), username = EXCLUDED.username""",
+                (username,),
+            )
+    except psycopg.Error as error:
+        log(f"heartbeat failed: {type(error).__name__}")
+
+
+def main() -> None:
+    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    if not token:
+        log("TELEGRAM_BOT_TOKEN is not set; the bot stays off")
+        sys.exit(2)
+    api = TelegramApi(token)
+    del token
+    stop = False
+
+    def halt(*_):
+        nonlocal stop
+        stop = True
+
+    signal.signal(signal.SIGTERM, halt)
+    signal.signal(signal.SIGINT, halt)
+    username = None
+    while not stop and username is None:
+        try:
+            username = api.call("getMe")["username"]
+        except TelegramError as error:
+            log(f"getMe failed ({error}); retrying in 15 s")
+            heartbeat(None)
+            time.sleep(15)
+    log(f"started as @{username}")
+    api.call(
+        "setMyCommands",
+        {
+            "commands": [
+                {"command": "status", "description": "Holat · Состояние · Status"},
+                {
+                    "command": "alerts",
+                    "description": "Ogohlantirishlar · Оповещения · Alerts",
+                },
+                {
+                    "command": "incidents",
+                    "description": "Hodisalar · Инциденты · Incidents",
+                },
+                {
+                    "command": "vulns",
+                    "description": "Zaifliklar · Уязвимости · Vulnerabilities",
+                },
+                {
+                    "command": "settings",
+                    "description": "Sozlamalar · Настройки · Settings",
+                },
+            ]
+        },
+    )
+    bot = Bot(api)
+    offset = None
+    last_notify = 0.0
+    while not stop:
+        heartbeat(username)
+        try:
+            updates = api.call(
+                "getUpdates",
+                {
+                    "timeout": POLL_SECONDS,
+                    "offset": offset,
+                    "allowed_updates": ["message", "callback_query"],
+                },
+                timeout=POLL_SECONDS + 10,
+            )
+        except TelegramError as error:
+            log(f"getUpdates failed ({error})")
+            time.sleep(max(error.retry_after, 5))
+            continue
+        for update in updates:
+            offset = update["update_id"] + 1
+            try:
+                bot.handle(update)
+            except Exception as error:  # one bad update must not stop the bot
+                log(f"update failed: {type(error).__name__}")
+        if time.monotonic() - last_notify >= NOTIFY_EVERY:
+            last_notify = time.monotonic()
+            try:
+                bot.notify()
+            except psycopg.Error as error:
+                log(f"notify skipped: {type(error).__name__}")
+    log("stopped")
+
+
+if __name__ == "__main__":
+    main()
