@@ -40,7 +40,9 @@ ATT&CK® is a registered trademark of The MITRE Corporation; IDs and names are u
 
 ## Roadmap pages
 
-The 10 modules that are not built yet (SIEM, threat hunting, syslog, configuration history, custom
+The 9 modules that are not built yet (SIEM, threat hunting, configuration history, custom
 dashboards, Pentest Center, AI Security Shield, Continuous Learning, Security Lab, AI agents) open a
 page that says "Not working yet" and lists what the module will do, what it needs first, its safety
 rules, and links to modules that already work. These pages do not collect, scan or analyse anything.
+
+Syslog was the first roadmap page to become a working module: see `SYSLOG.md`.

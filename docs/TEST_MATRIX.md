@@ -44,3 +44,16 @@ regression. See `KNOWN_LIMITATIONS.md`.
 | Browser (previous 20 + `secops-browser.mjs` 3: incident flow with playbook, vulnerability entry, viewer read-only, 10 roadmap pages and 4 new pages at 375 px) | 23 passed |
 | `secops-smoke.mjs` (incident lifecycle, playbook, assignee isolation, MITRE coverage, vulnerability dedup/SLA/acceptance, cross-org 404, activity log) | Pass, 3 consecutive runs on the same database |
 | Inventory, monitoring, collector, knowledge, security (all OpenAPI routes, incl. the new ones), logs, scope smoke | Pass |
+
+## Syslog increment (2026-12-06, fresh `sentinel-qa` stack)
+
+| Suite | Result |
+|---|---|
+| API unit (incl. `test_syslog.py` 22: RFC 5424/3164/raw parsing, control and bidi characters, size bound, device-time sanity, RFC 6587 framing, source matching incl. IPv4-mapped IPv6, network rules, token bucket, RBAC, query bounds, LIKE escaping) | 121 passed |
+| Web unit (incl. `syslogCopy` uz/en parity) | 24 passed |
+| Browser (previous 23 + syslog page: invalid network, register, disable, remove, viewer read-only; `/syslog` at 375 px) | 24 passed |
+| `syslog-smoke.mjs` (real UDP and TCP: unregistered sender dropped, cross-org overlap refused, parsing, arrival order, filters, rate-limit counter, disable, audit, cross-org isolation) | Pass, 4 consecutive runs on the same database |
+| All earlier smoke suites (inventory, monitoring, collector, knowledge, security, logs, scope, secops) | Pass |
+| Stress and failure tests on the isolated QA stack (floods, malformed TCP, 300 connections, PostgreSQL stopped 15 s) | See `SYSLOG.md`; no message loss during the database outage |
+
+`scope-smoke.mjs` now waits out the login rate limit (`Retry-After`) like the other suites; the limit itself is unchanged.

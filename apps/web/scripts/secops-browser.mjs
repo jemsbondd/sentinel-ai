@@ -1,4 +1,4 @@
-// Browser flow for incidents, playbooks, vulnerabilities, MITRE ATT&CK and the roadmap pages.
+// Browser flow for incidents, playbooks, vulnerabilities, MITRE ATT&CK, syslog sources and the roadmap pages.
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -104,7 +104,7 @@ test("vulnerability register and playbook library render; viewer is read-only", 
 test("every planned module opens an honest roadmap page; nothing overflows on a phone", { skip: !password }, async () => {
   const { context, page } = await signIn("smoke-user-other", { width: 375, height: 800 });
   try {
-    for (const path of ["siem", "hunting", "syslog", "configs", "dashboards", "pentest", "ai-shield", "learning", "lab", "agents"]) {
+    for (const path of ["siem", "hunting", "configs", "dashboards", "pentest", "ai-shield", "learning", "lab", "agents"]) {
       const response = await page.goto(`${web}/uz/${path}`);
       assert.equal(response.status(), 200, path);
       await page.getByText("Hali ishlamaydi").waitFor();
@@ -115,11 +115,51 @@ test("every planned module opens an honest roadmap page; nothing overflows on a 
     // With a streaming loading boundary the status can already be 200, so check the rendered not-found page.
     await page.goto(`${web}/uz/not-a-module`);
     await page.getByText("This page could not be found").waitFor();
-    for (const path of ["incidents", "vulnerabilities", "playbooks", "mitre"]) {
+    for (const path of ["incidents", "vulnerabilities", "playbooks", "mitre", "syslog"]) {
       await page.goto(`${web}/uz/${path}`);
       await page.locator("main h1").first().waitFor();
       assert.ok(await overflow(page) <= 1, `${path} overflows`);
       await shot(page, `${path}-uz-375.png`);
     }
   } finally { await context.close(); }
+});
+
+test("syslog page: admin registers, disables and removes a source; viewer only reads", { skip: !password }, async () => {
+  const { context, page } = await signIn("smoke-approver");
+  const name = `edge-fw-${run}`;
+  const network = `198.51.100.${1 + Math.floor(Math.random() * 254)}/32`;
+  try {
+    await page.goto(web + "/en/syslog");
+    await page.getByRole("heading", { name: "Syslog", level: 1 }).waitFor();
+    assert.ok(await page.getByRole("heading", { name: /Receiver: Online/ }).isVisible());
+    await page.getByLabel("Network or address").fill("10.0.0.0/8");
+    await page.getByLabel("Name", { exact: true }).fill(name);
+    await page.getByRole("button", { name: "Register source" }).click();
+    await page.getByText("The network is too large").waitFor();
+
+    await page.getByLabel("Name", { exact: true }).fill(name);
+    await page.getByLabel("Network or address").fill(network);
+    await page.getByRole("button", { name: "Register source" }).click();
+    await page.getByText("Source registered.").waitFor();
+    const row = page.locator("tr", { hasText: name });
+    assert.ok(await row.getByText(network).isVisible());
+    await shot(page, "syslog-en-1440.png");
+
+    await row.getByRole("button", { name: "Disable" }).click();
+    await page.getByText("Source disabled.").waitFor();
+    assert.ok(await page.locator("tr", { hasText: name }).getByRole("button", { name: "Enable" }).isVisible());
+
+    await page.locator("tr", { hasText: name }).locator("summary", { hasText: "Remove" }).click();
+    await page.locator("tr", { hasText: name }).getByRole("button", { name: "Remove source" }).click();
+    await page.getByText("Source removed.").waitFor();
+    assert.equal(await page.locator("tr", { hasText: name }).count(), 0);
+  } finally { await context.close(); }
+
+  const viewer = await signIn("smoke-viewer");
+  try {
+    await viewer.page.goto(web + "/en/syslog");
+    await viewer.page.getByText("Viewers can read messages").waitFor();
+    assert.equal(await viewer.page.getByRole("button", { name: "Register source" }).count(), 0);
+    assert.equal(await viewer.page.getByRole("button", { name: "Disable" }).count(), 0);
+  } finally { await viewer.context.close(); }
 });

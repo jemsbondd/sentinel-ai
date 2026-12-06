@@ -38,6 +38,7 @@ CATEGORIES = (
     "scope",
     "incidents",
     "vulns",
+    "syslog",
     "lab",
     "system",
 )

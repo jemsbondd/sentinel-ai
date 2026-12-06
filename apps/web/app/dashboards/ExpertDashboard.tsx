@@ -43,8 +43,15 @@ export function ExpertDashboard({ locale, d }: { locale: Locale; d: Dashboard })
         <Kpi label={x.mttr} value={formatDuration(al?.meanTimeToRecoverMs ?? null, units)} kind={kind} />
         <Kpi label={x.collector} value={collector ? (collector.enabled ? t.pro.collectorOn : t.pro.collectorOff) : "—"} hint={t.pro.collectorMode} tone="muted" kind="synthetic" />
         <Kpi label={x.eps} value={na} hint={t.states.kind.planned} tone="muted" kind="planned" />
-        <Kpi label={x.incidents} value={na} hint={t.states.kind.planned} tone="muted" kind="planned" />
-        <Kpi label={x.vulns} value={na} hint={t.states.kind.planned} tone="muted" kind="planned" />
+        {d.incidents && isOk(d.incidents)
+          ? <Kpi label={x.incidents} value={<Link href={`/${locale}/incidents?severity=critical&active=1`}>{d.incidents.data.stats.critical}</Link>}
+              hint={x.activeHint} tone={d.incidents.data.stats.critical ? "critical" : "healthy"} />
+          : <Kpi label={x.incidents} value={na} tone="muted" />}
+        {d.vulns && isOk(d.vulns)
+          ? <Kpi label={x.vulns} value={<Link href={`/${locale}/vulnerabilities?active=1`}>{d.vulns.data.stats.active}</Link>}
+              hint={d.vulns.data.stats.overdue ? `${d.vulns.data.stats.overdue} ${x.overdueHint}` : x.activeHint}
+              tone={d.vulns.data.stats.critical || d.vulns.data.stats.overdue ? "critical" : d.vulns.data.stats.active ? "high" : "healthy"} />
+          : <Kpi label={x.vulns} value={na} tone="muted" />}
         <Kpi label={x.mttd} value={na} hint={t.states.kind.planned} tone="muted" kind="planned" />
       </dl>
 
@@ -102,7 +109,9 @@ export function ExpertDashboard({ locale, d }: { locale: Locale; d: Dashboard })
             <li><span>{x.collectorTargets}</span><b>{collector?.targets.length ?? 0}</b></li>
             <li><span>{x.schedule}</span><b>{d.freshness ? t.pro.freshness[d.freshness] : "—"}</b></li>
             <li><span>{x.logIngestion}</span><b>{na}</b></li>
-            <li><span>{x.syslog}</span><b>{na}</b></li>
+            <li><span>{x.syslog}</span><b>{d.syslog && isOk(d.syslog)
+              ? <Link href={`/${locale}/syslog`}>{`${d.syslog.data.receiver.online ? x.syslogOnline : x.syslogOffline} · ${d.syslog.data.sources.filter((s) => s.enabled).length}`}</Link>
+              : na}</b></li>
           </ul>
         </Widget>
 

@@ -16,11 +16,22 @@ async function call(path, token, { method = "GET", body } = {}) {
   const text = await response.text();
   return { status: response.status, json: text ? JSON.parse(text) : null };
 }
-const login = async (username) => {
-  const r = await call("/auth/login", "", { method: "POST", body: { username, password } });
-  assert.equal(r.status, 200, username);
-  return r.json.access_token;
-};
+// Earlier suites may have used up the per-account login budget (10 per minute); wait out the window the API
+// announces instead of loosening the limit for tests.
+async function login(username) {
+  for (let attempt = 0; ; attempt += 1) {
+    const response = await fetch(api + "/auth/login", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (response.status === 429 && attempt === 0) {
+      await new Promise((resolve) => setTimeout(resolve, Math.min(Number(response.headers.get("retry-after")) || 61, 120) * 1000));
+      continue;
+    }
+    assert.equal(response.status, 200, username);
+    return (await response.json()).access_token;
+  }
+}
 const check = async (token, target) => (await call("/scope/check", token, { method: "POST", body: { target } })).json;
 
 test("scope manager enforces four-eyes approval, exclusions, isolation and revocation", { skip: !password }, async () => {
