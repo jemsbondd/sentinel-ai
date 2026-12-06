@@ -4,6 +4,10 @@ export const INTEL_RESULTS = ["queued", "no_providers", "too_many", "not_public"
 export type IntelResult = (typeof INTEL_RESULTS)[number];
 export const isIntelResult = (v: unknown): v is IntelResult => INTEL_RESULTS.includes(v as IntelResult);
 export type Verdict = "malicious" | "suspicious" | "benign" | "unknown";
+export type PrivacyKind = "tor" | "vpn" | "proxy" | "hosting" | "mobile" | "business" | "residential" | "unknown";
+export const privacyTone: Record<PrivacyKind, string> = {
+  tor: "critical", vpn: "high", proxy: "high", hosting: "medium", mobile: "info", business: "info", residential: "low", unknown: "info",
+};
 export const verdictTone: Record<Verdict, string> = { malicious: "critical", suspicious: "medium", benign: "low", unknown: "info" };
 
 const en = {
@@ -25,6 +29,14 @@ const en = {
   reports: "reports", engines: "engines say malicious", pulses: "threat reports",
   kev: "Actively exploited (CISA KEV)", ransomware: "used by ransomware", epss: "Exploit chance (EPSS, 30 days)",
   error: "Threat intelligence data is unavailable.",
+  onKeyless: "connected (no key, about 90 a day)",
+  reputation: "Reputation",
+  privacy: {
+    title: "VPN / proxy and network",
+    kinds: { tor: "Tor network", vpn: "VPN", proxy: "Proxy", hosting: "Hosting / data-centre IP (may be a VPN)", mobile: "Mobile carrier IP", business: "Organization network", residential: "Ordinary home IP (not VPN/proxy)", unknown: "Type not determined" } satisfies Record<PrivacyKind, string>,
+    protocols: "Protocols", anonymity: "anonymity", isp: "ISP", org: "Organization", net: "Network", host: "Host",
+    location: "Location", risk: "Risk score", abuse: "recently abused", by: "Detected by", links: "Open in",
+  },
 };
 type Copy = typeof en;
 
@@ -47,6 +59,14 @@ const uz: Copy = {
   reports: "ta shikoyat", engines: "antivirus xavfli degan", pulses: "ta tahdid hisoboti",
   kev: "Hujumlarda ishlatilmoqda (CISA KEV)", ransomware: "ransomware ishlatadi", epss: "Ekspluatatsiya ehtimoli (EPSS, 30 kun)",
   error: "Tahdid razvedkasi ma’lumoti mavjud emas.",
+  onKeyless: "ulangan (kalitsiz, kuniga ~90 ta)",
+  reputation: "Reputatsiya",
+  privacy: {
+    title: "VPN / Proxy va tarmoq",
+    kinds: { tor: "Tor tarmog‘i", vpn: "VPN", proxy: "Proxy", hosting: "Hosting / data-markaz IP (VPN bo‘lishi mumkin)", mobile: "Mobil operator IP", business: "Tashkilot tarmog‘i", residential: "Oddiy uy IP (VPN/Proxy emas)", unknown: "Turi aniqlanmadi" },
+    protocols: "Protokollar", anonymity: "anonimlik", isp: "Internet provayder", org: "Tashkilot", net: "Tarmoq", host: "Host",
+    location: "Joylashuv", risk: "Xavf bali", abuse: "yaqinda suiiste’mol qilingan", by: "Aniqlagan", links: "Ochish",
+  },
 };
 
 const ru: Copy = {
@@ -68,6 +88,14 @@ const ru: Copy = {
   reports: "жалоб", engines: "антивирусов считают опасным", pulses: "отчётов об угрозах",
   kev: "Эксплуатируется в атаках (CISA KEV)", ransomware: "используется вымогателями", epss: "Вероятность эксплуатации (EPSS, 30 дней)",
   error: "Данные разведки угроз недоступны.",
+  onKeyless: "подключён (без ключа, ~90 в день)",
+  reputation: "Репутация",
+  privacy: {
+    title: "VPN / прокси и сеть",
+    kinds: { tor: "Сеть Tor", vpn: "VPN", proxy: "Прокси", hosting: "Хостинг / дата-центр (возможно VPN)", mobile: "Мобильный оператор", business: "Сеть организации", residential: "Обычный домашний IP (не VPN/прокси)", unknown: "Тип не определён" },
+    protocols: "Протоколы", anonymity: "анонимность", isp: "Интернет-провайдер", org: "Организация", net: "Сеть", host: "Хост",
+    location: "Местоположение", risk: "Оценка риска", abuse: "недавно замечен в злоупотреблениях", by: "Обнаружили", links: "Открыть в",
+  },
 };
 
 export const intelCopy: Record<Locale, Copy> = { en, uz, ru };
@@ -77,4 +105,8 @@ export const SIGNUP: Record<string, string> = {
   otx: "https://otx.alienvault.com/",
   virustotal: "https://www.virustotal.com/gui/join-us",
   threatfox: "https://auth.abuse.ch/",
+  proxycheck: "https://proxycheck.io/dashboard/",
+  iphub: "https://iphub.info/pricing",
+  ipqs: "https://www.ipqualityscore.com/create-account",
+  vpnapi: "https://vpnapi.io/signup",
 };

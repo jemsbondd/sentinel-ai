@@ -211,7 +211,7 @@ class NoticeTests(unittest.TestCase):
         ):
             out = telegram_bot.syslog_notices(self.connection(rows), self.link())
         self.assertEqual(len(out), 1)
-        self.assertIn("IPHub kaliti sozlanmagan", out[0])
+        self.assertIn("VPN aniqlash xizmati ulanmagan", out[0])
 
     def test_level_filters(self):
         redis = mock.MagicMock()

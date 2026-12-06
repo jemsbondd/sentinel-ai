@@ -385,6 +385,130 @@ def threatfox(ip, key, opener):
     }
 
 
+def _s(value, n=120):
+    text = str(value or "").strip()
+    return text[:n] or None
+
+
+def _host(value):
+    """A reverse-DNS name; services that have none echo an IP address back, which is not a name."""
+    text = _s(value)
+    try:
+        ipaddress.ip_address(text or "")
+    except ValueError:
+        return text
+    return None
+
+
+def proxycheck(ip, key, opener):
+    """proxycheck.io v3: VPN/proxy/Tor detection with the operator's name (NordVPN, ProtonVPN, Tor ...)."""
+    query = f"?key={key}" if key else ""
+    body = _get_json(f"https://proxycheck.io/v3/{ip}{query}", opener, {})
+    if body.get("status") not in ("ok", "warning"):
+        raise ValueError(str(body.get("message") or "proxycheck error")[:80])
+    data = body.get(ip) or {}
+    net, loc, det = (
+        data.get("network") or {},
+        data.get("location") or {},
+        data.get("detections") or {},
+    )
+    operator = data.get("operator") or {}
+    return {
+        "vpn": bool(det.get("vpn")),
+        "proxy": bool(det.get("proxy")),
+        "tor": bool(det.get("tor")),
+        "hosting": bool(det.get("hosting")),
+        "anonymous": bool(det.get("anonymous")),
+        "risk": int(det.get("risk") or 0),
+        "operator": _s(operator.get("name"), 80),
+        "operator_url": _s(operator.get("url"), 200)
+        if str(operator.get("url") or "").startswith("https://")
+        else None,
+        "protocols": [str(p)[:30] for p in (operator.get("protocols") or [])][:6],
+        "anonymity": _s(operator.get("anonymity"), 20),
+        "asn": _s(net.get("asn"), 20),
+        "range": _s(net.get("range"), 50),
+        "hostname": _host(net.get("hostname")),
+        "provider": _s(net.get("provider")),
+        "organisation": _s(net.get("organisation")),
+        "network_type": _s(net.get("type"), 30),
+        "city": _s(loc.get("city_name"), 80),
+        "region": _s(loc.get("region_name"), 80),
+        "country": _s(loc.get("country_name"), 80),
+        "country_code": _s(loc.get("country_code"), 4),
+        "timezone": _s(loc.get("timezone"), 50),
+        "link": f"https://proxycheck.io/threats/{ip}",
+    }
+
+
+IPHUB_BLOCK = {0: "residential", 1: "hosting", 2: "mixed"}
+
+
+def iphub(ip, key, opener):
+    body = _get_json(f"https://v2.api.iphub.info/ip/{ip}", opener, {"X-Key": key})
+    return {
+        "kind": IPHUB_BLOCK.get(body.get("block"), "mixed"),
+        "isp": _s(body.get("isp")),
+        "asn": f"AS{body['asn']}" if body.get("asn") else None,
+        "hostname": _host(body.get("hostname")),
+        "country_code": _s(body.get("countryCode"), 4),
+        "link": f"https://iphub.info/?ip={ip}",
+    }
+
+
+def ipqs(ip, key, opener):
+    """IPQualityScore: fraud score, VPN / active VPN / Tor, recent abuse, connection type."""
+    body = _get_json(
+        f"https://ipqualityscore.com/api/json/ip/{key}/{ip}?strictness=1", opener, {}
+    )
+    if not body.get("success", False):
+        raise ValueError("ipqs error")
+    return {
+        "fraud_score": int(body.get("fraud_score") or 0),
+        "vpn": bool(body.get("vpn")),
+        "active_vpn": bool(body.get("active_vpn")),
+        "proxy": bool(body.get("proxy")),
+        "tor": bool(body.get("tor")),
+        "recent_abuse": bool(body.get("recent_abuse")),
+        "bot": bool(body.get("bot_status")),
+        "connection": _s(body.get("connection_type"), 30),
+        "isp": _s(body.get("ISP")),
+        "organisation": _s(body.get("organization")),
+        "asn": f"AS{body['ASN']}" if body.get("ASN") else None,
+        "hostname": _host(body.get("host")),
+        "city": _s(body.get("city"), 80),
+        "region": _s(body.get("region"), 80),
+        "country_code": _s(body.get("country_code"), 4),
+        "link": f"https://www.ipqualityscore.com/free-ip-lookup-proxy-vpn-test/lookup/{ip}",
+    }
+
+
+def vpnapi(ip, key, opener):
+    body = _get_json(f"https://vpnapi.io/api/{ip}?key={key}", opener, {})
+    sec, loc, net = (
+        body.get("security") or {},
+        body.get("location") or {},
+        body.get("network") or {},
+    )
+    if not sec and not net:
+        raise ValueError("vpnapi error")
+    return {
+        "vpn": bool(sec.get("vpn")),
+        "proxy": bool(sec.get("proxy")),
+        "tor": bool(sec.get("tor")),
+        "relay": bool(sec.get("relay")),
+        "asn": _s(net.get("autonomous_system_number"), 20),
+        "organisation": _s(net.get("autonomous_system_organization")),
+        "range": _s(net.get("network"), 50),
+        "city": _s(loc.get("city"), 80),
+        "region": _s(loc.get("region"), 80),
+        "country": _s(loc.get("country"), 80),
+        "country_code": _s(loc.get("country_code"), 4),
+        "timezone": _s(loc.get("time_zone"), 50),
+        "link": f"https://vpnapi.io/ip/{ip}",
+    }
+
+
 # name -> (environment variable, function, daily budget, per-minute budget)
 PROVIDERS: dict[str, tuple[str, Callable, int, int | None]] = {
     "abuseipdb": ("ABUSEIPDB_API_KEY", abuseipdb, 900, None),
@@ -392,25 +516,54 @@ PROVIDERS: dict[str, tuple[str, Callable, int, int | None]] = {
     "otx": ("OTX_API_KEY", otx, 2000, None),
     "virustotal": ("VIRUSTOTAL_API_KEY", virustotal, 450, 4),
     "threatfox": ("ABUSECH_AUTH_KEY", threatfox, 1000, None),
+    "proxycheck": ("PROXYCHECK_API_KEY", proxycheck, 900, None),
+    "iphub": ("IPHUB_API_KEY", iphub, 900, None),
+    "ipqs": ("IPQS_API_KEY", ipqs, 150, None),
+    "vpnapi": ("VPNAPI_API_KEY", vpnapi, 900, None),
 }
+# proxycheck.io also answers without a key (about 100 lookups a day): PROXYCHECK_ENABLED=true turns that on.
+KEYLESS = {"proxycheck": ("PROXYCHECK_ENABLED", 90)}
 PROVIDER_LABELS = {
     "abuseipdb": "AbuseIPDB",
     "greynoise": "GreyNoise",
     "otx": "AlienVault OTX",
     "virustotal": "VirusTotal",
     "threatfox": "abuse.ch ThreatFox",
+    "proxycheck": "proxycheck.io",
+    "iphub": "IPHub",
+    "ipqs": "IPQualityScore",
+    "vpnapi": "vpnapi.io",
 }
 
 
+def key_of(name: str) -> str | None:
+    """The key for a service, "" for a keyless service that was turned on, None when it is off."""
+    env = PROVIDERS[name][0]
+    if key := os.getenv(env, "").strip():
+        return key
+    if name in KEYLESS and os.getenv(KEYLESS[name][0], "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+    ):
+        return ""
+    return None
+
+
 def configured() -> list[str]:
-    return [
-        name for name, (env, *_rest) in PROVIDERS.items() if os.getenv(env, "").strip()
-    ]
+    return [name for name in PROVIDERS if key_of(name) is not None]
+
+
+def daily_budget(name: str) -> int:
+    if name in KEYLESS and key_of(name) == "":
+        return KEYLESS[name][1]
+    return PROVIDERS[name][2]
 
 
 def within_budget(name: str, client=None) -> bool:
     """Count one call against the provider's daily (and per-minute) budget; False when it is spent."""
-    _, _, daily, per_minute = PROVIDERS[name]
+    _, _, _, per_minute = PROVIDERS[name]
+    daily = daily_budget(name)
     now = datetime.now(UTC)
     try:
         with client or connect_redis() as redis:
@@ -433,9 +586,9 @@ def ask_providers(ip: str, opener=urlopen, budget=within_budget) -> dict:
     names = [n for n in configured() if budget(n)]
 
     def one(name):
-        env, function, _, _ = PROVIDERS[name]
+        function = PROVIDERS[name][1]
         try:
-            return name, function(ip, os.environ[env].strip(), opener)
+            return name, function(ip, key_of(name) or "", opener)
         except (
             HTTPError,
             URLError,
@@ -504,6 +657,103 @@ def verdict(feeds: list[dict], providers: dict) -> str:
     return "unknown"
 
 
+def _first(*values):
+    return next((v for v in values if v), None)
+
+
+def profile(providers: dict) -> dict | None:
+    """Who is behind the address: VPN / proxy / Tor and which operator, network and location, from every
+    service that answered. None when no network/privacy service answered."""
+    pc, hub, qs, va = (
+        providers.get(k) or {} for k in ("proxycheck", "iphub", "ipqs", "vpnapi")
+    )
+    abuse = providers.get("abuseipdb") or {}
+    if not any((pc, hub, qs, va, abuse)):
+        return None
+    answers = (("proxycheck", pc), ("ipqs", qs), ("vpnapi", va))
+    flagged = {
+        "tor": [n for n, d in (*answers, ("abuseipdb", abuse)) if d.get("tor")],
+        "vpn": [n for n, d in answers if d.get("vpn")],
+        "proxy": [n for n, d in answers if d.get("proxy") or d.get("relay")],
+    }
+    network_type = (pc.get("network_type") or "").lower()
+    connection = (qs.get("connection") or "").lower()
+    if flagged["tor"]:
+        kind = "tor"
+    elif flagged["vpn"]:
+        kind = "vpn"
+    elif flagged["proxy"]:
+        kind = "proxy"
+    elif (
+        pc.get("hosting")
+        or network_type == "hosting"
+        or hub.get("kind") == "hosting"
+        or "data center" in connection
+    ):
+        kind = "hosting"
+    elif network_type == "wireless" or connection == "mobile":
+        kind = "mobile"
+    elif network_type in ("business", "education", "government") or connection in (
+        "corporate",
+        "education",
+    ):
+        kind = "business"
+    elif "residential" in (hub.get("kind"), network_type, connection):
+        kind = "residential"
+    else:
+        kind = "unknown"
+    risks = {}
+    if "risk" in pc:
+        risks["proxycheck"] = pc["risk"]
+    if "fraud_score" in qs:
+        risks["ipqs"] = qs["fraud_score"]
+    if "score" in abuse:
+        risks["abuseipdb"] = abuse["score"]
+    return {
+        "kind": kind,
+        "operator": pc.get("operator") or ("Tor" if kind == "tor" else None),
+        "operator_url": pc.get("operator_url") if pc.get("operator") else None,
+        "protocols": pc.get("protocols") or [],
+        "anonymity": pc.get("anonymity"),
+        "detected_by": sorted(
+            {PROVIDER_LABELS[n] for names in flagged.values() for n in names}
+        ),
+        "isp": _first(
+            hub.get("isp"), qs.get("isp"), pc.get("provider"), abuse.get("isp")
+        ),
+        "organisation": _first(
+            pc.get("organisation"), qs.get("organisation"), va.get("organisation")
+        ),
+        "asn": _first(pc.get("asn"), hub.get("asn"), qs.get("asn"), va.get("asn")),
+        "range": _first(pc.get("range"), va.get("range")),
+        "hostname": _first(pc.get("hostname"), qs.get("hostname"), hub.get("hostname")),
+        "usage": abuse.get("usage"),
+        "city": _first(pc.get("city"), qs.get("city"), va.get("city")),
+        "region": _first(pc.get("region"), qs.get("region"), va.get("region")),
+        "country": _first(pc.get("country"), va.get("country")),
+        "country_code": _first(
+            pc.get("country_code"),
+            va.get("country_code"),
+            qs.get("country_code"),
+            hub.get("country_code"),
+            abuse.get("country"),
+        ),
+        "timezone": _first(pc.get("timezone"), va.get("timezone")),
+        "risks": risks,
+        "recent_abuse": bool(qs.get("recent_abuse")),
+        "links": {
+            PROVIDER_LABELS[n]: d["link"]
+            for n, d in (
+                ("proxycheck", pc),
+                ("iphub", hub),
+                ("ipqs", qs),
+                ("vpnapi", va),
+            )
+            if d.get("link")
+        },
+    }
+
+
 def lookup(connection, ip: str, *, online: bool = True, opener=urlopen) -> dict | None:
     """Everything known about one attacker address. With online=False nothing is sent outside."""
     address = public_ip(ip)
@@ -524,6 +774,7 @@ def lookup(connection, ip: str, *, online: bool = True, opener=urlopen) -> dict 
         "feeds": feeds,
         "providers": providers,
         "verdict": verdict(feeds, providers),
+        "profile": profile(providers),
     }
 
 
@@ -532,6 +783,16 @@ def short(intel: dict | None) -> str | None:
     if not intel:
         return None
     parts = [f["label"] for f in intel["feeds"]]
+    prof = intel.get("profile") or {}
+    if prof.get("kind") in ("vpn", "tor", "proxy"):
+        parts.append(
+            prof["kind"].upper()
+            + (
+                f" {prof['operator']}"
+                if prof.get("operator") and prof["kind"] != "tor"
+                else ""
+            )
+        )
     p = intel["providers"]
     if "abuseipdb" in p:
         parts.append(
