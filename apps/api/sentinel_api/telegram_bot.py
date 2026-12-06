@@ -26,7 +26,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import psycopg
 from redis.exceptions import RedisError
 
-from . import attacks, metrics
+from . import attacks, metrics, system_events
 from .activity import write_event
 from .credentials import digest
 from .storage import connect_postgres, connect_redis
@@ -46,6 +46,9 @@ LINK_ATTEMPTS = 5
 MESSAGES_PER_MINUTE = 30
 MODES = ("easy", "professional", "expert")
 ATTACK_LEVELS = ("critical", "high", "all", "off")
+SYSTEM_LEVELS = ("important", "all", "off")
+SYSTEM_FLAP_SECONDS = 1800
+SYSTEM_PROBLEM_MEMORY = 7 * 86400
 ATTACK_MESSAGES_PER_ROUND = 10
 ATTACK_REPEAT_SECONDS = 600
 LOCALES = ("uz", "ru", "en")
@@ -124,6 +127,52 @@ T = {
         "reviewed": "ko‘rilgan",
         "atk_title": "{icon} {vendor} HUJUM OGOHLANTIRISHI",
         "atk_device": "🧱 Qurilma",
+        "sys_title": "⚙️ {vendor}TIZIM HOLATI",
+        "sys_event": "🏷 Hodisa",
+        "sys_state": "Holat",
+        "sys_tip": "💡 Tavsiya",
+        "sys_states": {
+            "problem": "Muammo",
+            "recovered": "Tiklandi",
+            "info": "Ma’lumot",
+        },
+        "sys_lasted": "{d} davom etdi",
+        "sys_cats": {
+            "ha": "HA / klaster almashuvi",
+            "vpn": "VPN tunnel",
+            "routing": "Marshrutlash qo‘shnisi (BGP/OSPF)",
+            "power": "Quvvat bloki / UPS",
+            "fan": "Ventilyator",
+            "temperature": "Harorat",
+            "disk": "Disk / saqlash",
+            "memory": "Xotira",
+            "cpu": "Protsessor (CPU)",
+            "link": "Interfeys / aloqa",
+            "reboot": "Qayta yuklanish",
+            "license": "Litsenziya / sertifikat",
+            "auth": "Administrator kirishi",
+            "config": "Konfiguratsiya o‘zgarishi",
+            "other": "Qurilmaning jiddiy xabari",
+        },
+        "sys_tips": {
+            "ha": "Qaysi a’zo faol bo‘lganini va almashuv sababini (aloqa, monitoring) tekshiring.",
+            "vpn": "Qarshi tomon manzili, internet kanali va IKE/IPsec sozlamalari mosligini tekshiring.",
+            "routing": "Qo‘shni qurilma va oradagi kanalni tekshiring; marshrutlar boshqa yo‘lga o‘tganini kuzating.",
+            "power": "Quvvat kabeli, rozetka va UPS holatini tekshiring; zaxira blok ishlayotganiga ishonch hosil qiling.",
+            "fan": "Ventilyatorni almashtirishni rejalashtiring; harorat ko‘tarilishini kuzating.",
+            "temperature": "Xona sovutilishi va havo oqimini tekshiring; qurilma o‘zini o‘chirishi mumkin.",
+            "disk": "Disk holati va bo‘sh joyni tekshiring; zaxira nusxa borligiga ishonch hosil qiling.",
+            "memory": "Yuklamani kamaytiring (sessiyalar, UTM profillari); muammo takrorlansa xotirani oshirish kerak.",
+            "cpu": "Yuqori yuklama sababini toping (trafik, hujum, jarayon).",
+            "link": "Kabel, kommutator porti va qarshi tomondagi qurilmani tekshiring.",
+            "reboot": "Qayta yuklanish rejalashtirilganmi? Rejada bo‘lmasa, quvvat va jurnalni tekshiring.",
+            "license": "Muddat tugashidan oldin litsenziya yoki sertifikatni yangilang.",
+            "auth": "Kirishga urinish sizning xodimingizdanmi? Bo‘lmasa, manzilni bloklashni ko‘rib chiqing.",
+            "config": "O‘zgarish rejalashtirilgan va tasdiqlanganmi, tekshiring.",
+            "other": "Qurilma jurnalini ko‘rib chiqing; xabar qurilmaning o‘zi tomonidan jiddiy deb belgilangan.",
+        },
+        "sys_levels": {"important": "muhimlari", "all": "hammasi", "off": "o‘chiq"},
+        "sys_button": "⚙️ Tizim xabarlari: {level}",
         "atk_time": "📅 Vaqt",
         "atk_kind": "🔖 Tur",
         "atk_level": "Daraja",
@@ -253,6 +302,52 @@ T = {
         "reviewed": "просмотрено",
         "atk_title": "{icon} ОПОВЕЩЕНИЕ ОБ АТАКЕ: {vendor}",
         "atk_device": "🧱 Устройство",
+        "sys_title": "⚙️ СОСТОЯНИЕ СИСТЕМЫ{vendor_suffix}",
+        "sys_event": "🏷 Событие",
+        "sys_state": "Состояние",
+        "sys_tip": "💡 Рекомендация",
+        "sys_states": {
+            "problem": "Проблема",
+            "recovered": "Восстановлено",
+            "info": "Информация",
+        },
+        "sys_lasted": "длилось {d}",
+        "sys_cats": {
+            "ha": "HA / переключение кластера",
+            "vpn": "VPN-туннель",
+            "routing": "Сосед маршрутизации (BGP/OSPF)",
+            "power": "Блок питания / ИБП",
+            "fan": "Вентилятор",
+            "temperature": "Температура",
+            "disk": "Диск / хранилище",
+            "memory": "Память",
+            "cpu": "Процессор (CPU)",
+            "link": "Интерфейс / канал",
+            "reboot": "Перезагрузка",
+            "license": "Лицензия / сертификат",
+            "auth": "Вход администратора",
+            "config": "Изменение конфигурации",
+            "other": "Серьёзное сообщение устройства",
+        },
+        "sys_tips": {
+            "ha": "Проверьте, какой узел стал активным и причину переключения (канал, мониторинг).",
+            "vpn": "Проверьте адрес удалённой стороны, интернет-канал и совпадение настроек IKE/IPsec.",
+            "routing": "Проверьте соседнее устройство и канал; следите, ушли ли маршруты на другой путь.",
+            "power": "Проверьте кабель питания, розетку и ИБП; убедитесь, что резервный блок работает.",
+            "fan": "Запланируйте замену вентилятора; следите за температурой.",
+            "temperature": "Проверьте охлаждение помещения и поток воздуха; устройство может отключиться.",
+            "disk": "Проверьте состояние диска и свободное место; убедитесь, что есть резервная копия.",
+            "memory": "Снизьте нагрузку (сессии, профили UTM); если повторяется — нужна память.",
+            "cpu": "Найдите причину высокой нагрузки (трафик, атака, процесс).",
+            "link": "Проверьте кабель, порт коммутатора и устройство на другой стороне.",
+            "reboot": "Перезагрузка была запланирована? Если нет — проверьте питание и журнал.",
+            "license": "Продлите лицензию или сертификат до окончания срока.",
+            "auth": "Это ваш сотрудник? Если нет — рассмотрите блокировку адреса.",
+            "config": "Проверьте, было ли изменение запланировано и согласовано.",
+            "other": "Посмотрите журнал устройства; оно само пометило сообщение как серьёзное.",
+        },
+        "sys_levels": {"important": "важные", "all": "все", "off": "выкл."},
+        "sys_button": "⚙️ Системные события: {level}",
         "atk_time": "📅 Время",
         "atk_kind": "🔖 Тип",
         "atk_level": "Уровень",
@@ -378,6 +473,52 @@ T = {
         "reviewed": "reviewed",
         "atk_title": "{icon} {vendor} ATTACK ALERT",
         "atk_device": "🧱 Device",
+        "sys_title": "⚙️ {vendor}SYSTEM STATUS",
+        "sys_event": "🏷 Event",
+        "sys_state": "State",
+        "sys_tip": "💡 Advice",
+        "sys_states": {
+            "problem": "Problem",
+            "recovered": "Recovered",
+            "info": "Info",
+        },
+        "sys_lasted": "lasted {d}",
+        "sys_cats": {
+            "ha": "HA / cluster failover",
+            "vpn": "VPN tunnel",
+            "routing": "Routing neighbour (BGP/OSPF)",
+            "power": "Power supply / UPS",
+            "fan": "Fan",
+            "temperature": "Temperature",
+            "disk": "Disk / storage",
+            "memory": "Memory",
+            "cpu": "Processor (CPU)",
+            "link": "Interface / link",
+            "reboot": "Restart",
+            "license": "Licence / certificate",
+            "auth": "Administrator login",
+            "config": "Configuration change",
+            "other": "Serious device message",
+        },
+        "sys_tips": {
+            "ha": "Check which member became active and why it switched (link, monitoring).",
+            "vpn": "Check the remote address, the internet link and that IKE/IPsec settings match.",
+            "routing": "Check the neighbour and the link between; watch whether routes moved to another path.",
+            "power": "Check the power cable, socket and UPS; make sure the redundant supply is working.",
+            "fan": "Plan a fan replacement; watch the temperature.",
+            "temperature": "Check room cooling and airflow; the device may shut itself down.",
+            "disk": "Check disk health and free space; make sure a backup exists.",
+            "memory": "Reduce load (sessions, UTM profiles); if it repeats, more memory is needed.",
+            "cpu": "Find the cause of the high load (traffic, attack, a process).",
+            "link": "Check the cable, the switch port and the device on the other side.",
+            "reboot": "Was the restart planned? If not, check power and the device log.",
+            "license": "Renew the licence or certificate before it expires.",
+            "auth": "Was this one of your staff? If not, consider blocking the address.",
+            "config": "Check that the change was planned and approved.",
+            "other": "Read the device log; the device itself marked this message as serious.",
+        },
+        "sys_levels": {"important": "important", "all": "all", "off": "off"},
+        "sys_button": "⚙️ System events: {level}",
         "atk_time": "📅 Time",
         "atk_kind": "🔖 Type",
         "atk_level": "Level",
@@ -676,12 +817,21 @@ def settings_keyboard(link: dict) -> dict:
         "text": t["atk_button"].format(level=t["atk_levels"][level]),
         "callback_data": f"a:{following}",
     }
+    system_level = link.get("system_events", "important")
+    system_next = SYSTEM_LEVELS[
+        (SYSTEM_LEVELS.index(system_level) + 1) % len(SYSTEM_LEVELS)
+    ]
+    system = {
+        "text": t["sys_button"].format(level=t["sys_levels"][system_level]),
+        "callback_data": f"y:{system_next}",
+    }
     return {
         "inline_keyboard": [
             mode_row,
             lang_row,
             [notify],
             [attacks],
+            [system],
             [
                 {"text": t["b_unlink"], "callback_data": "u:ask"},
                 {"text": t["b_back"], "callback_data": "v:menu"},
@@ -864,7 +1014,7 @@ class Bot:
                 kind, _, value = (data or "").partition(":")
                 if kind == "v":
                     self.view(connection, link, value)
-                elif kind in ("m", "l", "n", "a"):
+                elif kind in ("m", "l", "n", "a", "y"):
                     self.change(connection, link, kind, value)
                 elif kind == "u":
                     self.unlink(connection, link, confirmed=value == "yes")
@@ -946,6 +1096,7 @@ class Bot:
             "l": ("locale", LOCALES),
             "n": ("notify", ("on", "off")),
             "a": ("attacks", ATTACK_LEVELS),
+            "y": ("system_events", SYSTEM_LEVELS),
         }[kind]
         if value not in allowed:
             return
@@ -1009,7 +1160,7 @@ class Bot:
                 )
                 connection.commit()
                 messages += server_changes(connection, link)
-                messages += attack_notices(connection, link)
+                messages += syslog_notices(connection, link, self.tz)
                 for text in messages:
                     self.send(link["chat_id"], text)
 
@@ -1161,15 +1312,113 @@ def target_name(event: dict, assets: dict[str, str], locale: str) -> str:
     return event.get("device") or T[locale]["atk_firewall"]
 
 
-def attack_notices(connection, link: dict) -> list[str]:
-    """New FortiGate attack logs of the chat's organization since its cursor, as messages."""
+def duration(seconds: float, locale: str) -> str:
+    minutes = max(1, round(seconds / 60))
+    units = {
+        "uz": ("daqiqa", "soat", "kun"),
+        "ru": ("мин", "ч", "дн"),
+        "en": ("min", "h", "d"),
+    }[locale]
+    if minutes < 60:
+        return f"{minutes} {units[0]}"
+    if minutes < 48 * 60:
+        return f"{minutes // 60} {units[1]} {minutes % 60} {units[0]}"
+    return f"{minutes // 1440} {units[2]}"
+
+
+def render_system(
+    event: dict,
+    locale: str,
+    source: str | None,
+    when: str | None,
+    lasted: str | None = None,
+) -> str:
+    """A device health/operations event. Same frame as attack alerts; advice only for problems."""
+    t = T[locale]
+    dash = "—"
+
+    def v(value):
+        return esc(value) if value not in (None, "") else dash
+
+    vendor = esc(event["vendor"].upper()) if event.get("vendor") else ""
+    state = t["sys_states"][event["state"]]
+    if lasted:
+        state += f" ({t['sys_lasted'].format(d=lasted)})"
+    subject = f" — {esc(event['subject'])}" if event.get("subject") else ""
+    lines = [
+        "<b>"
+        + t["sys_title"].format(
+            vendor=f"{vendor} " if vendor else "",
+            vendor_suffix=f": {vendor}" if vendor else "",
+        )
+        + "</b>",
+        LINE,
+        f"{t['atk_device']}: {v(' · '.join(dict.fromkeys(x for x in (source, event.get('device')) if x)))}",
+        f"{t['atk_time']}: {v(event.get('time') or when)}",
+        f"{t['sys_event']}: {esc(t['sys_cats'][event['category']])}{subject}",
+        (
+            f"{SEV_DOT.get(event['severity'], '⚪')} {t['sys_state']}: {state} · {esc(event['severity'].upper())}"
+            if event["state"] == "problem"
+            else f"{'✅' if event['state'] == 'recovered' else 'ℹ️'} {t['sys_state']}: {state}"
+        ),
+        f"{t['atk_msg']}: {v(event['message'])}",
+    ]
+    if event["state"] == "problem":
+        lines += [LINE, f"{t['sys_tip']}: {t['sys_tips'][event['category']]}"]
+    return "\n".join(lines)
+
+
+def system_wanted(level: str, event: dict) -> bool:
+    if level == "off":
+        return False
+    if level == "all":
+        return True
+    # "important": problems that matter and their recoveries; a reboot is always worth knowing.
+    return event["severity"] in ("critical", "high") or event["category"] == "reboot"
+
+
+def system_notice(
+    client, link: dict, source: str | None, event: dict, received, tz
+) -> str | None:
+    """Pair problems with recoveries per chat, device, kind and subject; drop flapping repeats."""
+    subject = event.get("subject") or ""
+    key = f"nazar:tg-sys:{link['chat_id']}:{digest(f'{source}|{event['category']}|{subject}')}"
+    when = (
+        (received.astimezone(tz) if tz else received).strftime("%Y-%m-%d %H:%M:%S")
+        if received
+        else None
+    )
+    stamp = received.timestamp() if received else time.time()
+    if event["state"] == "problem":
+        # One message per outage: a repeat while it is still open (or flapping) stays quiet.
+        if not client.set(key, str(stamp), nx=True, ex=SYSTEM_PROBLEM_MEMORY):
+            return None
+        return render_system(event, link["locale"], source, when)
+    if event["state"] == "recovered":
+        began = client.getdel(key)
+        if began is None:
+            return None  # a recovery of something nobody was told about is noise
+        try:
+            lasted = duration(stamp - float(began), link["locale"])
+        except ValueError:
+            lasted = None
+        return render_system(event, link["locale"], source, when, lasted)
+    info_key = key + ":" + digest(event["message"])
+    if not client.set(info_key, "1", nx=True, ex=SYSTEM_FLAP_SECONDS):
+        return None
+    return render_system(event, link["locale"], source, when)
+
+
+def syslog_notices(connection, link: dict, tz=None) -> list[str]:
+    """New syslog lines of the chat's organization since its cursor: attacks and device health events."""
     level = link.get("attacks") or "high"
+    system_level = link.get("system_events") or "important"
     newest = connection.execute(
         "SELECT coalesce(max(id), 0) FROM syslog_messages WHERE org_id = %s",
         (link["org_id"],),
     ).fetchone()[0]
     cursor = link.get("syslog_cursor")
-    if cursor is None or level == "off":
+    if cursor is None or (level == "off" and system_level == "off"):
         connection.execute(
             "UPDATE telegram_links SET syslog_cursor = %s WHERE account_id = %s",
             (newest, link["account_id"]),
@@ -1177,11 +1426,12 @@ def attack_notices(connection, link: dict) -> list[str]:
         connection.commit()
         return []
     rows = connection.execute(
-        """SELECT m.id, s.name, m.message FROM syslog_messages m
+        """SELECT m.id, s.name, m.message, m.severity, m.received_at FROM syslog_messages m
            LEFT JOIN syslog_sources s ON s.org_id = m.org_id AND s.id = m.source_id
-           WHERE m.org_id = %s AND m.id > %s AND m.id <= %s AND m.message ILIKE ANY(%s)
+           WHERE m.org_id = %s AND m.id > %s AND m.id <= %s
+             AND (m.message ILIKE ANY(%s) OR m.severity <= 2)
            ORDER BY m.id LIMIT 500""",
-        (link["org_id"], cursor, newest, list(attacks.LIKE)),
+        (link["org_id"], cursor, newest, list(attacks.LIKE) + list(system_events.LIKE)),
     ).fetchall()
     last = rows[-1][0] if len(rows) == 500 else newest
     connection.execute(
@@ -1189,11 +1439,38 @@ def attack_notices(connection, link: dict) -> list[str]:
         (last, link["account_id"]),
     )
     connection.commit()
-    events = []
-    for _, source, message in rows:
+    events, health = [], []
+    for _, source, message, severity, received in rows:
         event = attacks.attack(message)
-        if event and wanted(level, event["severity"]):
-            events.append((source, event))
+        if event:
+            if wanted(level, event["severity"]):
+                events.append((source, event))
+            continue
+        status = system_events.classify(message, severity)
+        if status and system_wanted(system_level, status):
+            health.append((source, status, received))
+    if not events and not health:
+        return []
+    out, skipped = [], 0
+    try:
+        with connect_redis() as client:
+            for source, status, received in health:
+                text = system_notice(client, link, source, status, received, tz)
+                if text is None:
+                    continue
+                if len(out) >= ATTACK_MESSAGES_PER_ROUND:
+                    skipped += 1
+                    continue
+                out.append(text)
+            out += attack_messages(client, connection, link, events)
+    except RedisError:
+        return []
+    if skipped:
+        out.append(T[link["locale"]]["atk_more"].format(n=skipped))
+    return out
+
+
+def attack_messages(client, connection, link: dict, events: list) -> list[str]:
     if not events:
         return []
     assets = dict(
@@ -1203,34 +1480,30 @@ def attack_notices(connection, link: dict) -> list[str]:
         ).fetchall()
     )
     out, skipped = [], 0
-    try:
-        with connect_redis() as client:
-            for source, event in events:
-                key = f"nazar:tg-atk:{link['chat_id']}:{digest(event['vendor'] + '|' + event['src_ip'] + '|' + event['attack'])}"
-                if len(out) >= ATTACK_MESSAGES_PER_ROUND or not client.set(
-                    key, "1", nx=True, ex=ATTACK_REPEAT_SECONDS
-                ):
-                    skipped += 1
-                    continue
-                rep_state, rep = "private", None
-                if attacks.public_ip(event["src_ip"]):
-                    if not os.getenv("IPHUB_API_KEY", "").strip():
-                        rep_state = "off"
-                    else:
-                        rep = attacks.reputation(event["src_ip"])
-                        rep_state = "ok" if rep else "fail"
-                out.append(
-                    render_attack(
-                        event,
-                        link["locale"],
-                        target_name(event, assets, link["locale"]),
-                        rep,
-                        rep_state,
-                        source,
-                    )
-                )
-    except RedisError:
-        return []
+    for source, event in events:
+        key = f"nazar:tg-atk:{link['chat_id']}:{digest(event['vendor'] + '|' + event['src_ip'] + '|' + event['attack'])}"
+        if len(out) >= ATTACK_MESSAGES_PER_ROUND or not client.set(
+            key, "1", nx=True, ex=ATTACK_REPEAT_SECONDS
+        ):
+            skipped += 1
+            continue
+        rep_state, rep = "private", None
+        if attacks.public_ip(event["src_ip"]):
+            if not os.getenv("IPHUB_API_KEY", "").strip():
+                rep_state = "off"
+            else:
+                rep = attacks.reputation(event["src_ip"])
+                rep_state = "ok" if rep else "fail"
+        out.append(
+            render_attack(
+                event,
+                link["locale"],
+                target_name(event, assets, link["locale"]),
+                rep,
+                rep_state,
+                source,
+            )
+        )
     if skipped and len(out) >= ATTACK_MESSAGES_PER_ROUND:
         out.append(T[link["locale"]]["atk_more"].format(n=skipped))
     return out

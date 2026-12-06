@@ -195,7 +195,7 @@ def unlink(member: Member) -> None:
 # ---------- read side used by the bot ----------
 
 LINKED = """SELECT t.account_id, t.chat_id, t.mode, t.locale, t.notify, t.notified_until,
-                   t.attacks, t.syslog_cursor,
+                   t.attacks, t.syslog_cursor, t.system_events,
                    a.username, m.org_id, m.role
             FROM telegram_links t
             JOIN local_accounts a ON a.id = t.account_id

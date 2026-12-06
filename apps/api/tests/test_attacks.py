@@ -189,9 +189,9 @@ class NoticeTests(unittest.TestCase):
         }
 
     def test_first_run_starts_from_now(self):
-        c = self.connection([(11, "10.0.0.1", SAMPLE)])
+        c = self.connection([(11, "src", SAMPLE, 1, None)])
         self.assertEqual(
-            telegram_bot.attack_notices(c, self.link(syslog_cursor=None)), []
+            telegram_bot.syslog_notices(c, self.link(syslog_cursor=None)), []
         )
 
     def test_sends_once_per_attacker(self):
@@ -201,15 +201,15 @@ class NoticeTests(unittest.TestCase):
             not (key in seen or seen.add(key))
         )
         rows = [
-            (11, "10.0.0.1", SAMPLE),
-            (12, "10.0.0.1", SAMPLE),
-            (13, "10.0.0.1", "type=traffic srcip=1.1.1.1"),
+            (11, "src", SAMPLE, 1, None),
+            (12, "src", SAMPLE, 1, None),
+            (13, "src", "type=traffic srcip=1.1.1.1", 6, None),
         ]
         with (
             mock.patch.object(telegram_bot, "connect_redis", return_value=redis),
             mock.patch.dict("os.environ", {"IPHUB_API_KEY": ""}),
         ):
-            out = telegram_bot.attack_notices(self.connection(rows), self.link())
+            out = telegram_bot.syslog_notices(self.connection(rows), self.link())
         self.assertEqual(len(out), 1)
         self.assertIn("IPHub kaliti sozlanmagan", out[0])
 
@@ -218,8 +218,8 @@ class NoticeTests(unittest.TestCase):
         redis.__enter__.return_value.set.return_value = True
         medium = SAMPLE.replace('severity="critical"', 'severity="medium"')
         with mock.patch.object(telegram_bot, "connect_redis", return_value=redis):
-            out = telegram_bot.attack_notices(
-                self.connection([(11, "x", medium)]), self.link()
+            out = telegram_bot.syslog_notices(
+                self.connection([(11, "x", medium, 4, None)]), self.link()
             )
         self.assertEqual(out, [])
 

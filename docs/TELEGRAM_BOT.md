@@ -95,3 +95,34 @@ VPN/Proxy. A field the vendor does not send is shown as "—"; it is never guess
   `set status enable`, `set server <nazar-host>`, `set port 5514`. For other devices, use the vendor's syslog
   settings (Palo Alto: Device → Server Profiles → Syslog, with a log forwarding profile for Threat logs;
   Suricata: syslog output for fast or EVE alerts).
+
+## Device status alerts (everything that is not an attack)
+
+The same syslog lines are also read for device health and operations. These alerts carry the title
+"⚙️ {VENDOR} TIZIM HOLATI", or just "⚙️ TIZIM HOLATI" when the vendor is unknown.
+
+| Event | Examples recognised | Default level |
+|---|---|---|
+| Interface / link | Cisco `%LINK-3-UPDOWN`, FortiGate "Interface status changed", MikroTik `ether1 link down`, Juniper `SNMP_TRAP_LINK_DOWN`, generic "interface … down" | important |
+| VPN tunnel | FortiGate `tunnel-down/up`, IPsec/IKE/SSL-VPN/WireGuard down/up | important |
+| HA / cluster failover | FortiGate HA, Cisco ASA "Switching to ACTIVE", VRRP/HSRP/CARP | important (critical) |
+| Routing neighbour | `%BGP-5-ADJCHANGE`, OSPF neighbour down/up | important |
+| Power supply / UPS, fan, temperature | PSU failed, UPS on battery, fan failure, temperature exceeded | important |
+| Disk / storage, memory, CPU | RAID degraded, disk full or failed, FortiGate conserve mode, CPU high | important (CPU: all) |
+| Restart | `%SYS-5-RESTART`, "system rebooted" | important |
+| Licence / certificate | "license will expire", certificate expiring | all |
+| Administrator login | failed logins (problem) and successful logins (info) | all |
+| Configuration change | `%SYS-5-CONFIG_I`, FortiGate "Attribute configured", commits | all |
+| Anything else the device marks emergency/alert/critical (syslog severity 0–2) | — | important |
+
+How the alerts behave:
+- **Problem → recovery is paired**, per device, event kind and subject (port1, Gi0/1, the tunnel, the
+  neighbour). The first "down" is sent with a 💡 piece of advice. Repeats while the problem is still open are not
+  sent, so a flapping link does not flood the chat. The matching "up" is sent as "✅ Tiklandi" with how long the
+  outage lasted. A recovery nobody was warned about is not sent.
+- Traffic/flow logs (source address + destination port, FortiGate `type=traffic`) are never read as
+  health events. Lines that are attacks go to the attack alerts instead.
+- **Level** per chat: *Sozlamalar → ⚙️ Tizim xabarlari*. The choices are *muhimlari* (critical/high problems,
+  their recoveries and restarts; the default), *hammasi* (also CPU, licences, logins and configuration changes)
+  and *o‘chiq*.
+- Server metrics from Prometheus (CPU, RAM, disk, unreachable) are still reported separately, as before.
