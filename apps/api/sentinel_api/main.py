@@ -17,7 +17,10 @@ from .knowledge import router as knowledge_router
 from .knowledge import upload_router as knowledge_upload_router
 from .monitoring import router as monitoring_router
 from .monitoring_worker import lifespan
+from .incidents import reference_router as incident_reference_router
+from .incidents import router as incidents_router
 from .scope import router as scope_router
+from .vulnerabilities import router as vulnerabilities_router
 from .storage import connect_postgres, connect_redis
 
 app = FastAPI(title="Sentinel AI", lifespan=lifespan)
@@ -49,6 +52,9 @@ app.include_router(knowledge_router)
 app.include_router(knowledge_upload_router)
 app.include_router(activity_router)
 app.include_router(scope_router)
+app.include_router(incidents_router)
+app.include_router(incident_reference_router)
+app.include_router(vulnerabilities_router)
 
 
 @app.exception_handler(RequestValidationError)
@@ -63,7 +69,9 @@ async def validation_error(request: Request, error: RequestValidationError):
             status_code=422,
             headers={"Cache-Control": "no-store"},
         )
-    if request.url.path.startswith(("/knowledge", "/ai", "/scope")):
+    if request.url.path.startswith(
+        ("/knowledge", "/ai", "/scope", "/incidents", "/vulnerabilities")
+    ):
         # Never echo questions or document metadata back in validation errors.
         return JSONResponse(
             {"detail": "Invalid request"},

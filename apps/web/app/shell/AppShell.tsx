@@ -2,12 +2,12 @@ import type { ReactNode } from "react";
 import { cookies } from "next/headers";
 import { isOk, loadAccess, loadAlerts, platformHealth } from "../api";
 import { formatDuration } from "../metrics";
-import { inventoryCopy } from "../inventory";
-import { messages, type Locale } from "../messages";
-import { monitoringCopy } from "../monitoring-copy";
+import type { Locale } from "../messages";
 import { modeCookie, parseMode, parseTheme, themeCookie } from "../preferences";
 import { currentSession, signOut } from "../session";
 import { copy } from "../ui-copy";
+import { roadmapModules } from "../modules-copy";
+import { navLabels } from "./labels";
 import { navigation, type NavId } from "./nav";
 import { ShellClient, type ShellNavGroup } from "./ShellClient";
 
@@ -19,22 +19,14 @@ export async function AppShell({ locale, children }: { locale: Locale; children:
   const theme = parseTheme(store.get(themeCookie)?.value);
   const [account, health, access, alerts] = await Promise.all([currentSession(), platformHealth(), loadAccess(), loadAlerts()]);
 
-  const labels: Record<NavId, string> = {
-    overview: t.nav.overview[mode], alerts: mode === "easy" ? t.nav.problems : messages[locale].alerts,
-    monitoring: monitoringCopy[locale].title,
-    assets: mode === "easy" ? t.nav.devices : inventoryCopy[locale].title,
-    topology: inventoryCopy[locale].topology,
-    siem: t.nav.siem, incidents: t.nav.incidents, hunting: t.nav.hunting, mitre: t.nav.mitre, logs: t.nav.logs,
-    vulns: t.nav.vulns, playbooks: t.nav.playbooks, dashboards: t.nav.dashboards, syslog: t.nav.syslog, configs: t.nav.configs,
-    knowledge: t.nav.knowledge, aiModels: t.nav.aiModels, pentest: t.nav.pentest, aiShield: t.nav.aiShield,
-    learning: t.nav.learning, lab: t.nav.lab, agents: t.nav.agents, scope: t.nav.scope,
-  };
+  const labels = navLabels(locale, mode);
   const groups: ShellNavGroup[] = navigation[mode].map((group) => ({
     id: group.id,
     label: t.navGroups[group.id],
     items: group.items.map((item) => ({
       id: item.id, icon: item.icon, label: labels[item.id], planned: item.planned,
-      href: item.planned ? undefined : `/${locale}${item.path ?? ""}`,
+      // A planned entry links to its roadmap page once one exists; until then it stays an inert placeholder.
+      href: item.planned && !(roadmapModules as readonly NavId[]).includes(item.id) ? undefined : `/${locale}${item.path}`,
     })),
   }));
 

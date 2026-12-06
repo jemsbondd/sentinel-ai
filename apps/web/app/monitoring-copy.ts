@@ -7,7 +7,7 @@ export const monitoringCopy = {
     next: "Navbatdagi tekshiruv", paused: "Jadval o‘chirilgan", waiting: "Tekshiruv kutilmoqda",
     devices: "Sintetik qurilmalar", emptyDevices: "Avval inventarga sintetik qurilmalarni import qiling.",
     alerts: "Ogohlantirishlar", emptyAlerts: "Hali ogohlantirishlar yo‘q.",
-    open: "Ochiq", acknowledged: "Tasdiqlangan", resolved: "Yopilgan", ack: "Qabul qildim",
+    open: "Ochiq", acknowledged: "Tasdiqlangan", resolved: "Yopilgan", ack: "Qabul qildim", incident: "Incident ochish",
     events: "Audit hodisalari", stale: "Jadval faolligini va API holatini tekshiring.",
     event: { opened: "Ochildi", acknowledged: "Tasdiqlandi", recovered: "Tiklandi", retired: "Qurilma kuzatuvdan chiqarildi" },
   },
@@ -19,7 +19,7 @@ export const monitoringCopy = {
     paused: "Schedule disabled", waiting: "Waiting for a check",
     devices: "Synthetic devices", emptyDevices: "Import synthetic devices into the inventory first.",
     alerts: "Alerts", emptyAlerts: "No alerts yet.", open: "Open", acknowledged: "Acknowledged",
-    resolved: "Closed", ack: "Acknowledge", events: "Audit events", stale: "Check the schedule and API status.",
+    resolved: "Closed", ack: "Acknowledge", incident: "Open incident", events: "Audit events", stale: "Check the schedule and API status.",
     event: { opened: "Opened", acknowledged: "Acknowledged", recovered: "Recovered", retired: "Device retired from monitoring" },
   },
 };

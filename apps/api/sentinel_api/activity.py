@@ -36,6 +36,8 @@ CATEGORIES = (
     "ai",
     "knowledge",
     "scope",
+    "incidents",
+    "vulns",
     "lab",
     "system",
 )

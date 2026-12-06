@@ -148,7 +148,8 @@ export function ShellClient(props: ShellProps) {
     }
     return (
       <li key={item.id} className="nav-item">
-        <Link className="nav-link" href={item.href} aria-current={active === item.id ? "page" : undefined} title={collapsed ? item.label : undefined}>
+        <Link className={`nav-link${item.planned ? " roadmap-link" : ""}`} href={item.href} aria-current={active === item.id ? "page" : undefined}
+          title={collapsed || item.planned ? `${item.label}${item.planned ? ` · ${t.states.kind.planned}` : ""}` : undefined}>
           <Icon name={item.icon} /><span className="nav-label">{item.label}</span>
         </Link>
         <button className={`star ${starred ? "on" : ""}`} type="button" aria-pressed={starred}
