@@ -5,6 +5,7 @@ import { AppShell } from "../../shell/AppShell";
 import { isOk, loadAssets, loadMonitoring } from "../../api";
 import { Direction, Value, loadSystems } from "../../directions";
 import { homeCopy } from "../../home-copy";
+import { ServersPanel } from "../../servers-panel";
 
 export default async function Operations({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -21,6 +22,7 @@ export default async function Operations({ params }: { params: Promise<{ locale:
           <div className="sec-kpi tone-low"><dt>{k.systems}</dt><dd><Value locale={locale} got={systems} pick={() => systems.state === "ok" && systems.data.systems.length} /></dd></div>
           <div className="sec-kpi tone-muted"><dt>{k.schedule}</dt><dd><Value locale={locale} got={asGot(monitoring)} pick={() => isOk(monitoring) && (monitoring.data.schedule?.enabled ? k.on : k.off)} /></dd></div>
         </dl>
+        <ServersPanel locale={locale} />
       </Direction>
     </AppShell>
   );

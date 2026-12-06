@@ -27,7 +27,7 @@ Unlink from the web page or from the bot's Settings. Linking and unlinking are w
 
 | Button / command | Easy | Professional | Expert |
 |---|---|---|---|
-| 📊 Holat `/status` | plain sentences: what is wrong, or "Hammasi joyida" | counts: devices, down, alerts, incidents, vulnerabilities, syslog errors | counts + incident and alert lists with times |
+| 📊 Holat `/status` | plain sentences: what is wrong, or "Hammasi joyida" | counts: devices, down, alerts, incidents, vulnerabilities, syslog errors; servers with problems (Prometheus) | counts + every server with CPU/RAM/disk + incident and alert lists with times |
 | 🔔 `/alerts` | up to 3 | up to 10 with times | + reviewed state |
 | 🛡 `/incidents` | titles | INC refs and severity | + status and time |
 | 🐞 `/vulns` | titles | + severity and due date | same |
@@ -47,3 +47,9 @@ SIEM/EDR is connected.
 - The container is read-only, drops all capabilities and joins only the internal data network and its own
   egress network.
 - 30 messages per minute per chat; Redis outages fail closed.
+
+## Servers (with Prometheus)
+
+When real metrics are connected for the organization (docs/METRICS.md), the status answer includes the
+servers, and the bot sends a message when a server becomes critical or stops answering, and again when
+it is healthy. Each change is sent once (state kept in Redis per chat).

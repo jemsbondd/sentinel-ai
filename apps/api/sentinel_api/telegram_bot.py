@@ -26,7 +26,9 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import psycopg
 from redis.exceptions import RedisError
 
+from . import metrics
 from .activity import write_event
+from .credentials import digest
 from .storage import connect_postgres, connect_redis
 from .telegram import (
     bind_chat,
@@ -117,6 +119,23 @@ T = {
             "in_progress": "jarayonda",
         },
         "reviewed": "ko‘rilgan",
+        "srv_title": "🖥 <b>Serverlar</b> (Prometheus, jonli)",
+        "srv_counts": "Serverlar: <b>{n}</b> · sog‘lom {ok} · ogohlantirish {warn} · kritik/javobsiz {bad}",
+        "srv_problem": "🖥 {name}: {state}",
+        "srv_recovered": "✅ <b>Server tiklandi</b>\n{name} yana sog‘lom.",
+        "srv_alert": "🖥 <b>Server muammosi</b>\n{name}: {state}",
+        "srv_states": {
+            "healthy": "sog‘lom",
+            "warning": "ogohlantirish",
+            "critical": "kritik",
+            "down": "javob bermayapti",
+        },
+        "srv_reasons": {
+            "unreachable": "javob yo‘q",
+            "cpu": "CPU yuqori",
+            "memory": "xotira yuqori",
+            "disk": "disk deyarli to‘la",
+        },
     },
     "ru": {
         "welcome": "Здравствуйте! Я бот <b>Nazar</b>: показываю состояние сети, серверов и кибербезопасности.\n\nЧтобы подключить: в Nazar откройте <b>Профиль → Telegram</b>, получите код и отправьте его сюда (например <code>/link ABCD2345</code>) или нажмите ссылку оттуда.",
@@ -191,6 +210,23 @@ T = {
             "in_progress": "в работе",
         },
         "reviewed": "просмотрено",
+        "srv_title": "🖥 <b>Серверы</b> (Prometheus, живые)",
+        "srv_counts": "Серверы: <b>{n}</b> · норма {ok} · предупр. {warn} · критично/нет ответа {bad}",
+        "srv_problem": "🖥 {name}: {state}",
+        "srv_recovered": "✅ <b>Сервер восстановлен</b>\n{name} снова в норме.",
+        "srv_alert": "🖥 <b>Проблема с сервером</b>\n{name}: {state}",
+        "srv_states": {
+            "healthy": "норма",
+            "warning": "предупреждение",
+            "critical": "критично",
+            "down": "не отвечает",
+        },
+        "srv_reasons": {
+            "unreachable": "нет ответа",
+            "cpu": "высокая загрузка CPU",
+            "memory": "мало памяти",
+            "disk": "диск почти заполнен",
+        },
     },
     "en": {
         "welcome": "Hello! I am the <b>Nazar</b> bot: I show the state of your network, servers and cybersecurity.\n\nTo connect: in Nazar open <b>Profile → Telegram</b>, get a code and send it here (for example <code>/link ABCD2345</code>), or tap the link there.",
@@ -261,6 +297,23 @@ T = {
             "in_progress": "in progress",
         },
         "reviewed": "reviewed",
+        "srv_title": "🖥 <b>Servers</b> (Prometheus, live)",
+        "srv_counts": "Servers: <b>{n}</b> · healthy {ok} · warning {warn} · critical/down {bad}",
+        "srv_problem": "🖥 {name}: {state}",
+        "srv_recovered": "✅ <b>Server recovered</b>\n{name} is healthy again.",
+        "srv_alert": "🖥 <b>Server problem</b>\n{name}: {state}",
+        "srv_states": {
+            "healthy": "healthy",
+            "warning": "warning",
+            "critical": "critical",
+            "down": "not responding",
+        },
+        "srv_reasons": {
+            "unreachable": "no answer",
+            "cpu": "CPU high",
+            "memory": "memory high",
+            "disk": "disk almost full",
+        },
     },
 }
 LANGUAGE_NAMES = {"uz": "O‘zbekcha", "ru": "Русский", "en": "English"}
@@ -291,10 +344,60 @@ def language_of(code: str | None) -> str:
 # ---------- rendering (pure: unit-tested) ----------
 
 
-def render_status(s: dict, mode: str, locale: str, org: str, tz=None) -> str:
+def server_state(server: dict, locale: str) -> str:
+    t = T[locale]
+    words = t["srv_states"][server["state"]]
+    reasons = ", ".join(
+        t["srv_reasons"].get(r, r) for r in server["reasons"] if r != "unreachable"
+    )
+    return f"{words} ({reasons})" if reasons else words
+
+
+def render_servers(servers: list[dict] | None, mode: str, locale: str) -> list[str]:
+    """Lines about real servers; nothing at all when Prometheus is not connected for this organization."""
+    if not servers:
+        return []
+    t = T[locale]
+    bad = [s for s in servers if s["state"] in ("critical", "down")]
+    warn = [s for s in servers if s["state"] == "warning"]
+    if mode == "easy":
+        return [
+            t["srv_problem"].format(name=esc(s["name"]), state=server_state(s, locale))
+            for s in (bad + warn)[:3]
+        ]
+    lines = [
+        t["srv_counts"].format(
+            n=len(servers),
+            ok=len(servers) - len(bad) - len(warn),
+            warn=len(warn),
+            bad=len(bad),
+        )
+    ]
+    shown = servers if mode == "expert" else bad + warn
+    for s in shown[:10]:
+        values = " · ".join(
+            f"{label} {s[key]:.0f}%"
+            for key, label in (("cpu", "CPU"), ("memory", "RAM"), ("disk", "Disk"))
+            if s.get(key) is not None
+        )
+        lines.append(
+            f"• {esc(s['name'])}: {server_state(s, locale)}"
+            + (f" — {values}" if mode == "expert" and values else "")
+        )
+    return lines
+
+
+def render_status(
+    s: dict,
+    mode: str,
+    locale: str,
+    org: str,
+    tz=None,
+    servers: list[dict] | None = None,
+) -> str:
     t = T[locale]
     if mode == "easy":
-        lines = []
+        lines = render_servers(servers, mode, locale)
         down_names = [a["device_name"] for a in s["alert_rows"]][:3]
         if s["down"]:
             lines.append(
@@ -307,7 +410,7 @@ def render_status(s: dict, mode: str, locale: str, org: str, tz=None) -> str:
         if s["overdue"]:
             lines.append(t["overdue"].format(n=s["overdue"]))
         if not lines:
-            lines.append(t["all_good"].format(assets=s["assets"]))
+            lines.append(t["all_good"].format(assets=s["assets"] + len(servers or [])))
         return "\n".join(lines)
     rows = [
         t["status_title"].format(org=esc(org)),
@@ -318,11 +421,13 @@ def render_status(s: dict, mode: str, locale: str, org: str, tz=None) -> str:
         f"{t['k_vulns']}: <b>{s['vulns']}</b> ({t['k_overdue']}: {s['overdue']})",
         f"{t['k_syslog']}: <b>{s['syslog_errors']}</b>",
     ]
+    if servers:
+        rows += ["", t["srv_title"], *render_servers(servers, mode, locale)]
     if mode == "expert":
         if s["incident_rows"]:
             rows += ["", render_incidents(s, mode, locale, tz)]
         if s["alert_rows"]:
-            rows += ["", render_alerts(s, mode, locale, tz)]
+            rows += ["", render_alerts(s, mode, locale, tz, footer=False)]
     rows += ["", f"<i>{t['demo']}</i>", f"<i>{t['siem']}</i>"]
     return "\n".join(rows)
 
@@ -335,7 +440,7 @@ def limited(lines: list[str], total: int, mode: str, locale: str) -> list[str]:
     return shown
 
 
-def render_alerts(s: dict, mode: str, locale: str, tz=None) -> str:
+def render_alerts(s: dict, mode: str, locale: str, tz=None, footer: bool = True) -> str:
     t = T[locale]
     if not s["alerts"]:
         return t["no_alerts"]
@@ -349,7 +454,7 @@ def render_alerts(s: dict, mode: str, locale: str, tz=None) -> str:
             line += f" ({t['reviewed']})"
         lines.append(line)
     body = limited(lines, s["alerts"], mode, locale)
-    footer = [] if mode == "easy" else ["", f"<i>{t['demo']}</i>"]
+    footer = [] if mode == "easy" or not footer else ["", f"<i>{t['demo']}</i>"]
     return "\n".join([t["alerts_title"].format(n=s["alerts"]), *body, *footer])
 
 
@@ -697,7 +802,12 @@ class Bot:
         s = snapshot(connection, link["org_id"])
         render = {
             "status": lambda: render_status(
-                s, mode, locale, org_name(connection, link["org_id"]), self.tz
+                s,
+                mode,
+                locale,
+                org_name(connection, link["org_id"]),
+                self.tz,
+                servers_of(connection, link["org_id"]),
             ),
             "alerts": lambda: render_alerts(s, mode, locale, self.tz),
             "incidents": lambda: render_incidents(s, mode, locale, self.tz),
@@ -773,8 +883,55 @@ class Bot:
                     (now, link["account_id"]),
                 )
                 connection.commit()
+                messages += server_changes(connection, link)
                 for text in messages:
                     self.send(link["chat_id"], text)
+
+
+def servers_of(connection, org_id) -> list[dict] | None:
+    """Real server metrics for this organization, or None when Prometheus is not connected or not shared."""
+    url = metrics.configured_url()
+    if not url:
+        return None
+    row = connection.execute(
+        "SELECT slug FROM organizations WHERE id = %s", (org_id,)
+    ).fetchone()
+    if not row or row[0] not in metrics.allowed_orgs():
+        return None
+    try:
+        return metrics.collect(url)
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def server_changes(connection, link: dict) -> list[str]:
+    """Tell a chat when a server becomes critical or stops answering, and when it is healthy again."""
+    servers = servers_of(connection, link["org_id"])
+    if not servers:
+        return []
+    t = T[link["locale"]]
+    out = []
+    try:
+        with connect_redis() as client:
+            for server in servers:
+                key = f"nazar:tg-srv:{link['chat_id']}:{digest(server['instance'])}"
+                before = client.get(key)
+                now = "bad" if server["state"] in ("critical", "down") else "ok"
+                client.set(key, now, ex=7 * 86400)
+                if before == now or (before is None and now == "ok"):
+                    continue
+                if now == "bad":
+                    out.append(
+                        t["srv_alert"].format(
+                            name=esc(server["name"]),
+                            state=server_state(server, link["locale"]),
+                        )
+                    )
+                else:
+                    out.append(t["srv_recovered"].format(name=esc(server["name"])))
+    except RedisError:
+        return []
+    return out
 
 
 def heartbeat(username: str | None) -> None:

@@ -9,6 +9,7 @@ import { ExpertDashboard } from "../../dashboards/ExpertDashboard";
 import { ProDashboard } from "../../dashboards/ProDashboard";
 import { loadDashboard } from "../../dashboards/data";
 import { modeCookie, parseMode } from "../../preferences";
+import { ServersPanel } from "../../servers-panel";
 
 /** Systems status: the mode-specific infrastructure dashboard, then the modules it gathers. */
 export default async function Status({ params }: { params: Promise<{ locale: string }> }) {
@@ -22,6 +23,7 @@ export default async function Status({ params }: { params: Promise<{ locale: str
       {mode === "easy" ? <EasyDashboard locale={locale} d={data} />
         : mode === "expert" ? <ExpertDashboard locale={locale} d={data} />
         : <ProDashboard locale={locale} d={data} />}
+      <div className="direction-tail"><ServersPanel locale={locale} /></div>
       <div className="direction-tail"><Direction locale={locale} id="status" /></div>
     </AppShell>
   );

@@ -831,3 +831,13 @@ html[data-theme="cyberpunk"] .create-panel > summary:hover { background: linear-
 .telegram-page .steps { margin: .5rem 0 1rem; padding-left: 1.2rem; display: grid; gap: .3rem; }
 .telegram-code { display: grid; gap: .6rem; justify-items: start; }
 .telegram-code a.btn { display: inline-block; text-decoration: none; }
+
+/* ---------- real server metrics ---------- */
+.meter { position: relative; display: inline-block; width: 6.5rem; height: 1.15rem; border: 1px solid var(--border); border-radius: 3px; background: var(--surface); overflow: hidden; vertical-align: middle; }
+.meter-bar { position: absolute; inset: 0 auto 0 0; background: var(--c-healthy, #2ee6a6); opacity: .35; }
+.meter-bar.tone-high { background: var(--c-medium, #f5c400); opacity: .45; }
+.meter-bar.tone-critical { background: var(--c-critical, #ff3366); opacity: .5; }
+.meter-value { position: relative; display: block; text-align: center; font-size: .72rem; line-height: 1.1rem; font-variant-numeric: tabular-nums; }
+.server-state.state-healthy { color: var(--c-healthy, #2ee6a6); }
+.server-state.state-warning { color: var(--c-medium, #f5c400); }
+.server-state.state-critical, .server-state.state-down { color: var(--c-critical, #ff3366); }
