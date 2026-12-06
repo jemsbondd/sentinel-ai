@@ -71,7 +71,7 @@ export default async function Incidents({ params, searchParams }: {
               {alert && <p className="banner" role="note"><strong>{t.incidents.alertLinked}</strong>{alert.device_name} · {when(alert.opened_at)}</p>}
               {alert && <input type="hidden" name="alert_id" value={alert.id} />}
               <label>{t.common.title}<input name="title" required minLength={3} maxLength={160}
-                defaultValue={alert ? `${alert.device_name}: ${locale === "uz" ? "javob bermayapti" : "not responding"}` : ""} /></label>
+                defaultValue={alert ? `${alert.device_name}: ${{ uz: "javob bermayapti", ru: "не отвечает", en: "not responding" }[locale]}` : ""} /></label>
               <label>{t.common.severity}<select name="severity" defaultValue={alert ? "high" : "medium"}>
                 {severities.map((s) => <option key={s} value={s}>{t.severity[s]}</option>)}
               </select></label>

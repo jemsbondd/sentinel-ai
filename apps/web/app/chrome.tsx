@@ -10,6 +10,8 @@ export function Brand() {
   );
 }
 
+const languageNames: Record<Locale, string> = { uz: "O‘zbekcha", ru: "Русский", en: "English" };
+
 export function LanguageSwitch({ locale, path = "" }: { locale: Locale; path?: string }) {
   return (
     <nav className="languages" aria-label={messages[locale].language}>
@@ -21,7 +23,7 @@ export function LanguageSwitch({ locale, path = "" }: { locale: Locale; path?: s
           lang={language}
           aria-current={locale === language ? "page" : undefined}
         >
-          {language === "uz" ? "O‘zbekcha" : "English"}
+          {languageNames[language]}
         </Link>
       ))}
     </nav>

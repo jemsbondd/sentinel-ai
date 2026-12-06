@@ -62,3 +62,12 @@ Signed-out visitors have no account menu, so mode and language stay in the bar.
 
 **Tables on phones** (`table.stack-mobile`, max 40rem): each row becomes a card. Each cell shows its column
 name from `data-label`, and the severity colour runs down the card's left edge.
+
+## Languages (2026-12-06)
+The interface has three locales: `uz` (default), `ru` and `en`. `en` is the schema for every dictionary.
+The compiler and `scripts/i18n.test.mjs` reject a locale with a missing or empty key, or with changed
+`{placeholders}`. Built-in playbooks carry all three languages in the API.
+
+Long translations must not break layouts:
+- Word-valued KPIs use the smaller `kpi-word` face.
+- The account chip shows a short mode name; the full name is in its title.

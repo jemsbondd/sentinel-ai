@@ -35,4 +35,5 @@ test("template placeholders are preserved across locales", () => {
     else if (en && typeof en === "object") for (const key of Object.keys(en)) walk(en[key], other[key], `${path}.${key}`);
   };
   walk(copy.en, copy.uz, "ui");
+  walk(copy.en, copy.ru, "ui.ru");
 });

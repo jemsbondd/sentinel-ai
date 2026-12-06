@@ -29,8 +29,8 @@ export type Vulnerability = {
 };
 export type VulnStats = { active: number; critical: number; high: number; medium: number; low: number; overdue: number; accepted: number; fixed_30d: number };
 export type Playbook = {
-  key: string; title: { en: string; uz: string }; techniques: string[];
-  steps: { phase: (typeof phases)[number]; en: string; uz: string }[]; runs?: number; finished?: number;
+  key: string; title: Record<Locale, string>; techniques: string[];
+  steps: ({ phase: (typeof phases)[number] } & Record<Locale, string>)[]; runs?: number; finished?: number;
 };
 export type Technique = { id: string; name: string; tactics: string[]; incidents?: number; active?: number; playbooks?: string[] };
 
@@ -148,7 +148,64 @@ const uz: typeof en = {
   },
 };
 
-export const secopsCopy: Record<Locale, typeof en> = { en, uz };
+const ru: typeof en = {
+  severity: { critical: "Критический", high: "Высокий", medium: "Средний", low: "Низкий" },
+  results: {
+    saved: "Сохранено.", error: "Запрос не выполнен. Ничего не изменено.", unknown_technique: "Неизвестный ID техники MITRE ATT&CK.",
+    alert_not_found: "Такого оповещения нет в вашей организации.", alert_has_incident: "Для этого оповещения уже есть инцидент.",
+    asset_not_found: "Такого устройства нет в вашей организации.", invalid_transition: "Такая смена статуса недопустима из текущего статуса.",
+    note_required: "Кратко опишите причину изменения.", unknown_assignee: "Этот пользователь не состоит в вашей организации.",
+    unknown_playbook: "Неизвестный сценарий.", playbook_already_started: "Этот сценарий уже прикреплён к инциденту.",
+    playbook_not_started: "Сначала прикрепите сценарий.", unknown_step: "Неизвестный шаг сценария.",
+    invalid_cve: "ID CVE выглядит так: CVE-2024-3094.", invalid_cwe: "ID CWE выглядит так: CWE-79.",
+    invalid_cvss_vector: "Некорректный вектор CVSS (ожидается, например, CVSS:3.1/AV:N/AC:L/…).", severity_required: "Выберите уровень или укажите оценку CVSS.",
+    acceptance_period_required: "Для принятия риска нужна дата окончания.", invalid_acceptance_period: "Принятие риска должно закончиться в течение 365 дней.",
+    duplicate: "Эта находка уже записана; вместо дубликата увеличен счётчик повторений.",
+  },
+  common: { none: "—", asset: "Устройство", created: "Создано", updated: "Обновлено", by: "Кем", note: "Примечание", save: "Сохранить", saving: "Сохранение…",
+    filter: "Фильтр", all: "Все", status: "Статус", severity: "Уровень", title: "Название", description: "Описание", techniques: "Техники MITRE ATT&CK",
+    techniquesHint: "ID через запятую, например T1566, T1078", viewer: "Изменять записи могут только администраторы. Читать можно всё.", back: "Назад к списку",
+    timeline: "Хронология", noAsset: "Без устройства", activeOnly: "Только активные" },
+  incidents: {
+    title: "Инциденты", intro: "Фиксируйте и ведите инциденты безопасности от первого сообщения до закрытия. Каждое изменение записывается в хронологию и журнал действий.",
+    kpi: { active: "Активные", critical: "Критические", high: "Высокие", open: "Ещё не разобраны", resolved: "Решены (30 дней)", mttr: "Среднее время решения" },
+    status: { open: "Открыт", investigating: "Расследуется", contained: "Локализован", resolved: "Решён", closed: "Закрыт" },
+    empty: "Инцидентов нет. Создайте инцидент, когда что-то требует расследования, или откройте его из оповещения мониторинга.",
+    create: "Новый инцидент", createFromAlert: "Открыть инцидент по этому оповещению", alertLinked: "Связанное оповещение мониторинга",
+    assignee: "Ответственный", unassigned: "Не назначен", change: "Сменить статус", to: "Новый статус",
+    noteHint: "Обязательно при решении или повторном открытии", addNote: "Добавить примечание", notePlaceholder: "Что обнаружено или сделано",
+    details: "Подробности", update: "Обновить", playbooks: "Сценарии реагирования", attach: "Прикрепить сценарий", progress: "{done} из {total} шагов",
+    events: { created: "Создан", status: "Статус изменён", note: "Примечание", updated: "Обновлён", playbook: "Сценарий прикреплён", step: "Шаг сценария" },
+  },
+  vulns: {
+    title: "Уязвимости", intro: "Единый реестр всех известных слабых мест: CVSS определяет уровень, SLA задаёт срок, повторные сообщения об одной проблеме объединяются.",
+    kpi: { active: "Открытые", critical: "Критические", high: "Высокие", overdue: "Просрочены", accepted: "Риск принят", fixed: "Исправлены (30 дней)" },
+    status: { open: "Открыта", in_progress: "В работе", accepted: "Риск принят", fixed: "Исправлена", false_positive: "Ложное срабатывание" },
+    empty: "Уязвимости не записаны. Пока находки вводятся вручную; позже их будут добавлять инструменты оценки.",
+    create: "Записать уязвимость", cvss: "Оценка CVSS (0.1–10)", vector: "Вектор CVSS (необязательно)", cve: "ID CVE (через запятую)", cwe: "CWE (необязательно)",
+    remediation: "Устранение", due: "Срок", overdue: "Просрочено", expired: "Принятие истекло", occurrences: "Сообщений", times: "×",
+    sla: "SLA: критический {critical} дн., высокий {high}, средний {medium}, низкий {low}. Оценка CVSS заменяет выбранный уровень.",
+    acceptedUntil: "Принято до", firstSeen: "Впервые", lastSeen: "Последний раз", change: "Сменить статус",
+    acceptHint: "Принятие риска: дата окончания (не более 365 дней)",
+    events: { created: "Записана", seen_again: "Сообщена повторно", status: "Статус изменён" },
+  },
+  playbooks: {
+    title: "Сценарии реагирования", intro: "Пошаговые чек-листы для типовых инцидентов по фазам NIST SP 800-61. Каждый шаг выполняет человек и отмечает его в инциденте; Sentinel ничего не исполняет.",
+    steps: "шагов", used: "Использован в {runs} инцидентах, завершён в {finished}", phase: { detect: "Обнаружение и анализ", contain: "Локализация", eradicate: "Устранение", recover: "Восстановление", lessons: "Извлечённые уроки" },
+    techniques: "Покрывает техники", howTo: "Чтобы использовать сценарий, откройте инцидент и прикрепите его там.",
+  },
+  mitre: {
+    title: "MITRE ATT&CK", intro: "Тактики Enterprise и подобранный набор частых техник. Ячейки подсвечиваются, когда инциденты помечены техникой; отметка показывает, что её покрывает сценарий реагирования.",
+    legendIncident: "Отмечено в инцидентах", legendActive: "В активном инциденте", legendPlaybook: "Покрыто сценарием",
+    tagged: "Встреченные техники", coverage: "Покрытие сценариями", attribution: "MITRE ATT&CK® — зарегистрированный товарный знак The MITRE Corporation. ID и названия используются в соответствии с её условиями.",
+    incidents: "инцидентов", search: "Найти технику",
+    tactics: { TA0043: "Разведка", TA0042: "Подготовка ресурсов", TA0001: "Первоначальный доступ", TA0002: "Выполнение", TA0003: "Закрепление",
+      TA0004: "Повышение привилегий", TA0005: "Обход защиты", TA0006: "Доступ к учётным данным", TA0007: "Изучение среды", TA0008: "Боковое перемещение",
+      TA0009: "Сбор данных", TA0011: "Управление и контроль", TA0010: "Эксфильтрация", TA0040: "Воздействие" },
+  },
+};
+
+export const secopsCopy: Record<Locale, typeof en> = { en, uz, ru };
 
 /** Parse a `result` search parameter into a known code. */
 export const resultOf = (value: unknown): SecopsCode | null => (isSecopsCode(value) ? value : null);

@@ -11,6 +11,17 @@ export const monitoringCopy = {
     events: "Audit hodisalari", stale: "Jadval faolligini va API holatini tekshiring.",
     event: { opened: "Ochildi", acknowledged: "Tasdiqlandi", recovered: "Tiklandi", retired: "Qurilma kuzatuvdan chiqarildi" },
   },
+  ru: {
+    title: "Мониторинг", schedule: "Расписание проверок", enabled: "Расписание включено",
+    interval: "Интервал (секунды)", save: "Сохранить расписание", saved: "Расписание сохранено.",
+    error: "Не удалось загрузить данные или выполнить действие.",
+    refresh: "Обновить", loading: "Загрузка…", last: "Последняя проверка", next: "Следующая проверка",
+    paused: "Расписание выключено", waiting: "Ожидание проверки",
+    devices: "Синтетические устройства", emptyDevices: "Сначала импортируйте синтетические устройства в реестр.",
+    alerts: "Оповещения", emptyAlerts: "Оповещений пока нет.", open: "Открыто", acknowledged: "Подтверждено",
+    resolved: "Закрыто", ack: "Подтвердить", incident: "Открыть инцидент", events: "События аудита", stale: "Проверьте расписание и состояние API.",
+    event: { opened: "Открыто", acknowledged: "Подтверждено", recovered: "Восстановлено", retired: "Устройство выведено из мониторинга" },
+  },
   en: {
     title: "Monitoring", schedule: "Check schedule", enabled: "Schedule enabled",
     interval: "Interval (seconds)", save: "Save schedule", saved: "Schedule saved.",
