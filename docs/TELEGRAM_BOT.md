@@ -54,22 +54,40 @@ When real metrics are connected for the organization (docs/METRICS.md), the stat
 servers, and the bot sends a message when a server becomes critical or stops answering, and again when
 it is healthy. Each change is sent once (state kept in Redis per chat).
 
-## FortiGate attack alerts
+## Firewall / IDS attack alerts (any vendor)
 
-When a FortiGate sends its logs to the Nazar syslog receiver (**Syslog → add source** with the firewall's
-address), the bot checks the new lines every 30 seconds. It reacts to **anomaly** (DoS: `udp_flood`,
-`tcp_syn_flood`, …) and **IPS** events and sends each linked chat a message in this layout: time, type,
-level, attacker IP / country / ports, target, attack name, service, protocol, repeats, action, FortiGuard
-message and link, and a VPN/Proxy block.
+Every organization may run a different firewall, so Nazar recognises the vendor **per log line** and the
+alert is titled with it, e.g. "🌊 FORTIGATE HUJUM OGOHLANTIRISHI" or "🚨 PALO ALTO HUJUM OGOHLANTIRISHI". The
+**🧱 Qurilma** line shows the syslog source name the organization chose in Nazar (e.g. "Filial-2 ASA") plus the
+device's own name.
+
+| Vendor | What is recognised | Reference link |
+|---|---|---|
+| FortiGate | `subtype=anomaly` (DoS: udp_flood, tcp_syn_flood …) and `subtype=ips` | FortiGuard |
+| Palo Alto PAN-OS | CSV `THREAT` logs (vulnerability, spyware, virus, flood, scan …) | Threat Vault |
+| Cisco ASA / FTD | `%ASA-x-4000nn` / `%FTD-x-4000nn` IDS messages | — |
+| Sophos Firewall | `log_type="IDP"` and Advanced Threat Protection | — |
+| Suricata / Snort (pfSense, OPNsense, Security Onion …) | fast.log alerts and EVE JSON `event_type=alert` | — |
+| Any CEF sender (Check Point, Trend Micro, Barracuda, Fortinet/Sophos in CEF mode …) | events whose category or name says IPS/IDS/attack/threat/flood/scan/malware, or severity ≥ 7 | — |
+
+Ordinary traffic logs ("accept", "allow", "deny" by policy) never become alerts. A new vendor is one parser
+function in `sentinel_api/attacks.py` plus a test.
+
+Each alert has the same blocks for every vendor: time, type, level, attacker IP / country / ports, target,
+attack name, service, protocol, repeats, action, message, the vendor's reference link when one exists, and
+VPN/Proxy. A field the vendor does not send is shown as "—"; it is never guessed.
 
 - **Level** is set per chat in the bot: *Sozlamalar → ⚔️ Hujum xabarlari*. The button cycles through
   critical only, critical + high (the default), all, and off.
-- **No flood:** the same attacker + attack is announced at most once per 10 minutes, with at most 10 messages
-  per round. Anything beyond that becomes one "… and N more" line.
+- **No flood:** the same vendor + attacker + attack is announced at most once per 10 minutes, with at most 10
+  messages per round. Anything beyond that becomes one "… and N more" line.
 - **Target** is the asset's name when the destination address is a registered asset. Otherwise it is the
-  firewall's device name. Internal addresses are never written into the message.
+  device name. Internal addresses are never written into the message.
 - **VPN/Proxy (IPHub):** set `IPHUB_API_KEY` (the free plan at iphub.info allows 1000 lookups a day) to fill in
   "Regular IP / VPN-Proxy-hosting", ISP and country. Only the attacker's **public** IP is sent to iphub.info.
   Answers are cached for a day. Without a key the message says "not checked".
-- FortiGate setup: `config log syslogd setting` → `set status enable`, `set server <nazar-host>`,
-  `set port 5514`, `set format default`. Make sure anomaly/IPS logging is enabled in the DoS and IPS policies.
+- **Setup:** send the device's syslog to Nazar (UDP/TCP 5514), then add it under **Syslog → add source** with
+  its address and a name the team recognises. Example for FortiGate: `config log syslogd setting` →
+  `set status enable`, `set server <nazar-host>`, `set port 5514`. For other devices, use the vendor's syslog
+  settings (Palo Alto: Device → Server Profiles → Syslog, with a log forwarding profile for Threat logs;
+  Suricata: syslog output for fast or EVE alerts).

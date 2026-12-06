@@ -26,7 +26,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import psycopg
 from redis.exceptions import RedisError
 
-from . import fortigate, metrics
+from . import attacks, metrics
 from .activity import write_event
 from .credentials import digest
 from .storage import connect_postgres, connect_redis
@@ -122,7 +122,8 @@ T = {
             "in_progress": "jarayonda",
         },
         "reviewed": "ko‘rilgan",
-        "atk_title": "🌊 FORTIGATE HUJUM OGOHLANTIRISHI",
+        "atk_title": "{icon} {vendor} HUJUM OGOHLANTIRISHI",
+        "atk_device": "🧱 Qurilma",
         "atk_time": "📅 Vaqt",
         "atk_kind": "🔖 Tur",
         "atk_level": "Daraja",
@@ -250,7 +251,8 @@ T = {
             "in_progress": "в работе",
         },
         "reviewed": "просмотрено",
-        "atk_title": "🌊 ОПОВЕЩЕНИЕ ОБ АТАКЕ FORTIGATE",
+        "atk_title": "{icon} ОПОВЕЩЕНИЕ ОБ АТАКЕ: {vendor}",
+        "atk_device": "🧱 Устройство",
         "atk_time": "📅 Время",
         "atk_kind": "🔖 Тип",
         "atk_level": "Уровень",
@@ -374,7 +376,8 @@ T = {
             "in_progress": "in progress",
         },
         "reviewed": "reviewed",
-        "atk_title": "🌊 FORTIGATE ATTACK ALERT",
+        "atk_title": "{icon} {vendor} ATTACK ALERT",
+        "atk_device": "🧱 Device",
         "atk_time": "📅 Time",
         "atk_kind": "🔖 Type",
         "atk_level": "Level",
@@ -1068,9 +1071,17 @@ LINE = "━━━━━━━━━━━━━━━━━━━━━"
 
 
 def render_attack(
-    event: dict, locale: str, target: str, rep: dict | None, rep_state: str
+    event: dict,
+    locale: str,
+    target: str,
+    rep: dict | None,
+    rep_state: str,
+    source: str | None = None,
 ) -> str:
-    """A FortiGate attack in the owner's layout. `rep_state`: ok | off | private | fail."""
+    """An attack from any supported firewall/IDS in the owner's layout. `rep_state`: ok | off | private | fail.
+
+    The title names the vendor that sent it (FortiGate, Palo Alto, Cisco ASA, Sophos, Suricata, CEF vendor ...)
+    and the device line names the syslog source as the organization called it."""
     t = T[locale]
     dash = "—"
 
@@ -1078,8 +1089,13 @@ def render_attack(
         return esc(value) if value not in (None, "") else dash
 
     lines = [
-        f"<b>{t['atk_title']}</b>",
+        "<b>"
+        + t["atk_title"].format(
+            icon=attack_icon(event), vendor=esc(event["vendor"].upper())
+        )
+        + "</b>",
         LINE,
+        f"{t['atk_device']}: {v(' · '.join(dict.fromkeys(x for x in (source, event['device']) if x)))}",
         f"{t['atk_time']}: {v(event['time'])}",
         f"{t['atk_kind']}: {v(event['kind'].upper())}",
         f"{SEV_DOT.get(event['severity'], '⚪')} {t['atk_level']}: {v(event['severity'].upper())}",
@@ -1098,7 +1114,13 @@ def render_attack(
         f"  {t['atk_repeats']}: {t['atk_times'].format(n=event['repeats']) if event['repeats'] else dash}",
         f"  {t['atk_action']}: {v(event['action'])}",
         f"  {t['atk_msg']}: {v(event['message'][:300])}",
-        f'  🔗 <a href="{html.escape(event["fortiguard"], quote=True)}">FortiGuard</a>',
+        *(
+            [
+                f'  🔗 <a href="{html.escape(event["link"], quote=True)}">{esc(event["link_name"] or "Info")}</a>'
+            ]
+            if event["link"]
+            else []
+        ),
         LINE,
         t["atk_vpn"],
     ]
@@ -1110,10 +1132,15 @@ def render_attack(
         ]
     else:
         lines.append(f"  {t['rep_' + rep_state]}")
-    public = fortigate.public_ip(event["src_ip"])
+    public = attacks.public_ip(event["src_ip"])
     if public:
         lines.append(f'  🔗 <a href="https://iphub.info/?ip={public}">IPHub</a>')
     return "\n".join(lines)
+
+
+def attack_icon(event: dict) -> str:
+    text = f"{event['kind']} {event['attack']}".lower()
+    return "🌊" if any(word in text for word in attacks.DOS_WORDS) else "🚨"
 
 
 def wanted(level: str, severity: str) -> bool:
@@ -1126,9 +1153,7 @@ def wanted(level: str, severity: str) -> bool:
     return True
 
 
-def target_name(
-    event: dict, sender: str | None, assets: dict[str, str], locale: str
-) -> str:
+def target_name(event: dict, assets: dict[str, str], locale: str) -> str:
     """Never an internal address: a known asset's name, else the firewall itself."""
     dst = event.get("dst_ip")
     if dst and dst in assets:
@@ -1152,10 +1177,11 @@ def attack_notices(connection, link: dict) -> list[str]:
         connection.commit()
         return []
     rows = connection.execute(
-        """SELECT id, host(sender), message FROM syslog_messages
-           WHERE org_id = %s AND id > %s AND id <= %s AND message LIKE ANY(%s)
-           ORDER BY id LIMIT 500""",
-        (link["org_id"], cursor, newest, list(fortigate.LIKE)),
+        """SELECT m.id, s.name, m.message FROM syslog_messages m
+           LEFT JOIN syslog_sources s ON s.org_id = m.org_id AND s.id = m.source_id
+           WHERE m.org_id = %s AND m.id > %s AND m.id <= %s AND m.message LIKE ANY(%s)
+           ORDER BY m.id LIMIT 500""",
+        (link["org_id"], cursor, newest, list(attacks.LIKE)),
     ).fetchall()
     last = rows[-1][0] if len(rows) == 500 else newest
     connection.execute(
@@ -1164,10 +1190,10 @@ def attack_notices(connection, link: dict) -> list[str]:
     )
     connection.commit()
     events = []
-    for _, sender, message in rows:
-        event = fortigate.attack(message)
+    for _, source, message in rows:
+        event = attacks.attack(message)
         if event and wanted(level, event["severity"]):
-            events.append((sender, event))
+            events.append((source, event))
     if not events:
         return []
     assets = dict(
@@ -1179,27 +1205,28 @@ def attack_notices(connection, link: dict) -> list[str]:
     out, skipped = [], 0
     try:
         with connect_redis() as client:
-            for sender, event in events:
-                key = f"nazar:tg-atk:{link['chat_id']}:{digest(event['src_ip'] + '|' + event['attack'])}"
+            for source, event in events:
+                key = f"nazar:tg-atk:{link['chat_id']}:{digest(event['vendor'] + '|' + event['src_ip'] + '|' + event['attack'])}"
                 if len(out) >= ATTACK_MESSAGES_PER_ROUND or not client.set(
                     key, "1", nx=True, ex=ATTACK_REPEAT_SECONDS
                 ):
                     skipped += 1
                     continue
                 rep_state, rep = "private", None
-                if fortigate.public_ip(event["src_ip"]):
+                if attacks.public_ip(event["src_ip"]):
                     if not os.getenv("IPHUB_API_KEY", "").strip():
                         rep_state = "off"
                     else:
-                        rep = fortigate.reputation(event["src_ip"])
+                        rep = attacks.reputation(event["src_ip"])
                         rep_state = "ok" if rep else "fail"
                 out.append(
                     render_attack(
                         event,
                         link["locale"],
-                        target_name(event, sender, assets, link["locale"]),
+                        target_name(event, assets, link["locale"]),
                         rep,
                         rep_state,
+                        source,
                     )
                 )
     except RedisError:

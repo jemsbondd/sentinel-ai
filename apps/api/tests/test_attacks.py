@@ -3,7 +3,7 @@ import json
 import unittest
 from unittest import mock
 
-from sentinel_api import fortigate, telegram_bot
+from sentinel_api import attacks, telegram_bot
 
 SAMPLE = (
     'date=2026-10-05 time=18:26:38 devname="FGT-HQ" devid="FG100F" logid="0720018432" type="anomaly" '
@@ -15,7 +15,7 @@ SAMPLE = (
 
 class ParseTests(unittest.TestCase):
     def test_anomaly(self):
-        e = fortigate.attack(SAMPLE)
+        e = attacks.attack(SAMPLE)
         self.assertEqual(e["time"], "2026-10-05 18:26:38")
         self.assertEqual(
             (e["kind"], e["severity"], e["attack"]),
@@ -30,17 +30,15 @@ class ParseTests(unittest.TestCase):
             (21, "clear_session", "udp/54305"),
         )
         self.assertEqual(e["src_country"], "Russian Federation")
-        self.assertIn("fortiguard.com", e["fortiguard"])
+        self.assertIn("fortiguard.com", e["link"])
 
     def test_repeats_from_message_and_ips(self):
-        e = fortigate.attack(
-            'type="utm" subtype="ips" severity="high" srcip=10.1.1.5 attack="SQL.Injection" '
+        e = attacks.attack(
+            'devname="FGT" type="utm" subtype="ips" severity="high" srcip=10.1.1.5 attack="SQL.Injection" '
             'ref="https://www.fortiguard.com/encyclopedia/ips/15621" msg="repeats 4 times"'
         )
         self.assertEqual((e["kind"], e["severity"], e["repeats"]), ("ips", "high", 4))
-        self.assertEqual(
-            e["fortiguard"], "https://www.fortiguard.com/encyclopedia/ips/15621"
-        )
+        self.assertEqual(e["link"], "https://www.fortiguard.com/encyclopedia/ips/15621")
 
     def test_not_attacks(self):
         for line in (
@@ -49,15 +47,14 @@ class ParseTests(unittest.TestCase):
             "plain text log",
             'subtype="ips" srcip=1.2.3.4 ref="javascript:alert(1)"',
         ):
-            e = fortigate.attack(line)
+            e = attacks.attack(line)
             self.assertTrue(
-                e is None
-                or e["fortiguard"].startswith("https://www.fortiguard.com/search"),
+                e is None or e["link"].startswith("https://www.fortiguard.com/search"),
                 line,
             )
 
     def test_public_ip(self):
-        self.assertEqual(fortigate.public_ip("178.64.174.46"), "178.64.174.46")
+        self.assertEqual(attacks.public_ip("178.64.174.46"), "178.64.174.46")
         for value in (
             "10.0.0.1",
             "192.168.1.1",
@@ -66,16 +63,16 @@ class ParseTests(unittest.TestCase):
             None,
             "100.64.0.1",
         ):
-            self.assertIsNone(fortigate.public_ip(value))
+            self.assertIsNone(attacks.public_ip(value))
 
 
 class ReputationTests(unittest.TestCase):
     def test_off_without_key_and_never_private(self):
         opener = mock.Mock()
         with mock.patch.dict("os.environ", {"IPHUB_API_KEY": ""}):
-            self.assertIsNone(fortigate.reputation("178.64.174.46", opener))
+            self.assertIsNone(attacks.reputation("178.64.174.46", opener))
         with mock.patch.dict("os.environ", {"IPHUB_API_KEY": "k"}):
-            self.assertIsNone(fortigate.reputation("10.0.0.1", opener))
+            self.assertIsNone(attacks.reputation("10.0.0.1", opener))
         opener.assert_not_called()
 
     def test_lookup(self):
@@ -90,9 +87,9 @@ class ReputationTests(unittest.TestCase):
         redis.__enter__.return_value.get.return_value = None
         with (
             mock.patch.dict("os.environ", {"IPHUB_API_KEY": "k"}),
-            mock.patch.object(fortigate, "connect_redis", return_value=redis),
+            mock.patch.object(attacks, "connect_redis", return_value=redis),
         ):
-            rep = fortigate.reputation("178.64.174.46", opener)
+            rep = attacks.reputation("178.64.174.46", opener)
         self.assertEqual(
             rep, {"kind": "residential", "isp": "ROSTELECOM-AS", "country": "RU"}
         )
@@ -102,7 +99,7 @@ class ReputationTests(unittest.TestCase):
 
 class RenderTests(unittest.TestCase):
     def test_owner_layout(self):
-        e = fortigate.attack(SAMPLE)
+        e = attacks.attack(SAMPLE)
         text = telegram_bot.render_attack(
             e,
             "uz",
@@ -136,7 +133,7 @@ class RenderTests(unittest.TestCase):
         self.assertNotIn("203.0.113.10", text)
 
     def test_escaped_and_states(self):
-        e = fortigate.attack(SAMPLE.replace('attack="udp_flood"', 'attack="<b>x</b>"'))
+        e = attacks.attack(SAMPLE.replace('attack="udp_flood"', 'attack="<b>x</b>"'))
         for locale in ("uz", "ru", "en"):
             for state in ("off", "private", "fail"):
                 text = telegram_bot.render_attack(e, locale, "Firewall", None, state)
@@ -148,12 +145,12 @@ class RenderTests(unittest.TestCase):
         self.assertFalse(telegram_bot.wanted("critical", "high"))
         self.assertFalse(telegram_bot.wanted("off", "critical"))
         self.assertTrue(telegram_bot.wanted("all", "low"))
-        e = fortigate.attack(SAMPLE)
+        e = attacks.attack(SAMPLE)
         self.assertEqual(
-            telegram_bot.target_name(e, "10.0.0.1", {"203.0.113.10": "Web edge"}, "uz"),
+            telegram_bot.target_name(e, {"203.0.113.10": "Web edge"}, "uz"),
             "Web edge",
         )
-        self.assertEqual(telegram_bot.target_name(e, "10.0.0.1", {}, "uz"), "FGT-HQ")
+        self.assertEqual(telegram_bot.target_name(e, {}, "uz"), "FGT-HQ")
 
     def test_settings_button_cycles(self):
         link = {"locale": "uz", "mode": "easy", "notify": True, "attacks": "high"}
@@ -225,6 +222,127 @@ class NoticeTests(unittest.TestCase):
                 self.connection([(11, "x", medium)]), self.link()
             )
         self.assertEqual(out, [])
+
+
+class VendorTests(unittest.TestCase):
+    """Every organization may run a different firewall: the vendor is recognised per line."""
+
+    def test_palo_alto_threat(self):
+        cols = [""] * 40
+        cols[1:9] = [
+            "2026/10/05 18:26:38",
+            "013201001234",
+            "THREAT",
+            "vulnerability",
+            "",
+            "2026/10/05 18:26:37",
+            "178.64.174.46",
+            "10.0.0.20",
+        ]
+        cols[14], cols[23], cols[24], cols[25] = "web-browsing", "3", "51515", "80"
+        cols[29], cols[30], cols[31] = "tcp", "reset-both", "/cgi-bin/x"
+        cols[32], cols[33], cols[34], cols[37] = (
+            "Apache Struts RCE(33607)",
+            "code-execution",
+            "critical",
+            "Russian Federation",
+        )
+        line = "<14>Oct  5 18:26:38 PA-HQ 1," + ",".join(cols[1:])
+        e = attacks.attack(line)
+        self.assertEqual(
+            (e["vendor"], e["severity"], e["attack"]),
+            ("Palo Alto", "critical", "Apache Struts RCE"),
+        )
+        self.assertEqual(
+            (e["src_ip"], e["dst_port"], e["proto"], e["repeats"]),
+            ("178.64.174.46", 80, 6, 3),
+        )
+        self.assertEqual(
+            e["link"], "https://threatvault.paloaltonetworks.com/?query=33607"
+        )
+        self.assertEqual(e["src_country"], "Russian Federation")
+
+    def test_cisco_asa_ids(self):
+        e = attacks.attack(
+            "<164>%ASA-4-400013: IDS:2003 ICMP redirect from 45.9.20.1 to 10.2.1.1 on interface outside"
+        )
+        self.assertEqual(
+            (e["vendor"], e["kind"], e["src_ip"], e["dst_ip"]),
+            ("Cisco ASA", "ids", "45.9.20.1", "10.2.1.1"),
+        )
+        self.assertIn("ICMP redirect", e["attack"])
+
+    def test_sophos_idp(self):
+        e = attacks.attack(
+            'device="SFW" date=2026-10-05 time=18:26:38 device_name="XGS2100" log_type="IDP" log_component="Signatures" '
+            'log_subtype="Drop" priority=Critical src_ip=91.240.118.5 src_country_code=RUS dst_ip=10.0.0.5 protocol="TCP" '
+            'src_port=4444 dst_port=445 signature_msg="SMB EternalBlue" classification="Attempted Admin"'
+        )
+        self.assertEqual(
+            (e["vendor"], e["severity"], e["attack"], e["proto"]),
+            ("Sophos", "critical", "SMB EternalBlue", 6),
+        )
+        self.assertEqual(
+            (e["src_country"], e["dst_port"], e["action"]), ("RUS", 445, "Drop")
+        )
+
+    def test_suricata_fast_and_eve(self):
+        e = attacks.attack(
+            "<33>suricata[123]: [1:2010935:3] ET SCAN Suspicious inbound to MSSQL port 1433 "
+            "[Classification: Potentially Bad Traffic] [Priority: 2] {TCP} 185.220.101.4:55123 -> 10.0.0.9:1433"
+        )
+        self.assertEqual(
+            (e["vendor"], e["severity"], e["src_port"], e["dst_port"]),
+            ("Suricata/Snort", "medium", 55123, 1433),
+        )
+        eve = attacks.attack(
+            'suricata: {"timestamp":"2026-10-05T18:26:38.1+0500","event_type":"alert","src_ip":"185.220.101.4",'
+            '"src_port":4000,"dest_ip":"10.0.0.9","dest_port":22,"proto":"TCP","alert":{"action":"blocked",'
+            '"signature_id":2001219,"signature":"ET SCAN Potential SSH Scan","category":"Attempted Information Leak","severity":1}}'
+        )
+        self.assertEqual(
+            (eve["vendor"], eve["severity"], eve["action"], eve["time"]),
+            ("Suricata", "high", "blocked", "2026-10-05 18:26:38"),
+        )
+        self.assertIsNone(
+            attacks.attack('suricata: {"event_type":"flow","src_ip":"1.2.3.4"}')
+        )
+
+    def test_cef_check_point(self):
+        e = attacks.attack(
+            "CEF:0|Check Point|SmartDefense|R81|Network Quota|Network Quota|9|act=Drop cat=SmartDefense "
+            "src=178.64.174.46 dst=10.0.0.1 dpt=443 proto=TCP msg=Connection rate exceeded dvchost=cp-gw1"
+        )
+        self.assertEqual(
+            (e["vendor"], e["severity"], e["action"], e["device"]),
+            ("Check Point SmartDefense", "critical", "Drop", "cp-gw1"),
+        )
+        self.assertEqual(e["message"], "Connection rate exceeded")
+        self.assertIsNone(
+            attacks.attack(
+                "CEF:0|Acme|FW|1|100|Allowed traffic|2|act=Allow src=1.2.3.4 dst=10.0.0.1"
+            )
+        )
+
+    def test_title_and_device_follow_the_vendor(self):
+        e = attacks.attack(
+            "<164>%ASA-4-400013: IDS:2003 ICMP redirect from 45.9.20.1 to 10.2.1.1 on interface outside"
+        )
+        text = telegram_bot.render_attack(
+            e, "uz", "Firewall", None, "off", source="Filial-2 ASA"
+        )
+        self.assertIn("🚨 CISCO ASA HUJUM OGOHLANTIRISHI", text)
+        self.assertIn("🧱 Qurilma: Filial-2 ASA", text)
+        self.assertNotIn("FORTI", text.upper())
+        self.assertIn(
+            "ОПОВЕЩЕНИЕ ОБ АТАКЕ: CISCO ASA",
+            telegram_bot.render_attack(e, "ru", "Firewall", None, "off"),
+        )
+        flood = attacks.attack(SAMPLE)
+        self.assertIn(
+            "🌊 FORTIGATE ATTACK ALERT",
+            telegram_bot.render_attack(flood, "en", "x", None, "off", "HQ"),
+        )
 
 
 if __name__ == "__main__":
