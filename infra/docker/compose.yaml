@@ -31,7 +31,7 @@ services:
 
   api:
     restart: unless-stopped
-    networks: [frontend, data, ai]
+    networks: [frontend, data, ai, metrics]
     image: sentinel-api-local
     build:
       context: ../..
@@ -56,6 +56,9 @@ services:
       KNOWLEDGE_MAX_UPLOAD_MB: ${KNOWLEDGE_MAX_UPLOAD_MB:-10}
       ACTIVITY_LOG_DIR: /var/log/sentinel
       ACTIVITY_LOG_MAX_MB: ${ACTIVITY_LOG_MAX_MB:-20}
+      # Real metrics (optional): empty means "not connected". Only members of the listed organizations see them.
+      PROMETHEUS_URL: ${PROMETHEUS_URL:-}
+      PROMETHEUS_ORGS: ${PROMETHEUS_ORGS:-}
     volumes:
       - activity-logs:/var/log/sentinel
     ports:
@@ -181,13 +184,15 @@ services:
   telegram:
     restart: unless-stopped
     profiles: [telegram]
-    networks: [data, telegram]
+    networks: [data, telegram, metrics]
     image: sentinel-api-local
     pull_policy: never
     command: [python, -m, sentinel_api.telegram_bot]
     environment:
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_TIMEZONE: ${TELEGRAM_TIMEZONE:-Asia/Tashkent}
+      PROMETHEUS_URL: ${PROMETHEUS_URL:-}
+      PROMETHEUS_ORGS: ${PROMETHEUS_ORGS:-}
       WORKER_HEARTBEAT_FILE: /tmp/heartbeat
       ACTIVITY_LOG_DIR: /var/log/sentinel
       ACTIVITY_LOG_MAX_MB: ${ACTIVITY_LOG_MAX_MB:-20}
@@ -216,6 +221,48 @@ services:
       timeout: 5s
       start_period: 30s
       retries: 3
+
+  # Optional real metrics: `--profile metrics`. Prometheus scrapes node_exporter (this host) and any servers
+  # listed in infra/prometheus/prometheus.yml. No host ports; only the API reads Prometheus.
+  prometheus:
+    restart: unless-stopped
+    profiles: [metrics]
+    networks: [metrics]
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-15d}
+    volumes:
+      - ../prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:9090/-/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+
+  # Host metrics for Prometheus. Reads /proc, /sys and the root filesystem read-only (disk usage).
+  node-exporter:
+    restart: unless-stopped
+    profiles: [metrics]
+    networks: [metrics]
+    image: prom/node-exporter:v1.9.1
+    command:
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --path.rootfs=/rootfs
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+)($|/)
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
 
   web:
     restart: unless-stopped
@@ -248,9 +295,13 @@ networks:
   ingest:
   # Only the Telegram bot joins this network: outbound HTTPS to api.telegram.org.
   telegram:
+  # Prometheus and node_exporter; the API joins to query Prometheus. Not internal, so Prometheus can
+  # scrape servers on your LAN; nothing on it publishes a host port.
+  metrics:
 
 volumes:
   activity-logs:
   postgres-data:
   redis-data:
   ollama-models:
+  prometheus-data:

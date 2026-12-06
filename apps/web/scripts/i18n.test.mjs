@@ -13,6 +13,7 @@ import { syslogCopy } from "../app/syslog-copy.ts";
 import { platformCopy } from "../app/platform-copy.ts";
 import { homeCopy } from "../app/home-copy.ts";
 import { telegramCopy } from "../app/telegram-copy.ts";
+import { metricsCopy } from "../app/metrics-copy.ts";
 
 function flatten(value, prefix = "") {
   if (Array.isArray(value)) return [[prefix + "[]" + value.length, value.every((item) => typeof item === "string" && item.trim())]];
@@ -20,7 +21,7 @@ function flatten(value, prefix = "") {
   return [[prefix, typeof value === "string" ? value.trim().length > 0 : true]];
 }
 
-for (const [name, dictionary] of Object.entries({ ui: copy, messages, inventory: inventoryCopy, monitoring: monitoringCopy, knowledge: knowledgeCopy, models: modelsCopy, logs: logsCopy, scope: scopeCopy, modules: modulesCopy, secops: secopsCopy, syslog: syslogCopy, platform: platformCopy, home: homeCopy, telegram: telegramCopy })) {
+for (const [name, dictionary] of Object.entries({ ui: copy, messages, inventory: inventoryCopy, monitoring: monitoringCopy, knowledge: knowledgeCopy, models: modelsCopy, logs: logsCopy, scope: scopeCopy, modules: modulesCopy, secops: secopsCopy, syslog: syslogCopy, platform: platformCopy, home: homeCopy, telegram: telegramCopy, metrics: metricsCopy })) {
   test(`${name}: every locale has identical, non-empty keys`, () => {
     const reference = flatten(dictionary.en);
     for (const locale of Object.keys(dictionary).filter((key) => key !== "en")) {

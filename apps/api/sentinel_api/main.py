@@ -15,6 +15,7 @@ from .collector_api import router as collector_router
 from .inventory import router as inventory_router
 from .knowledge import router as knowledge_router
 from .knowledge import upload_router as knowledge_upload_router
+from .metrics import router as metrics_router
 from .monitoring import router as monitoring_router
 from .monitoring_worker import lifespan
 from .incidents import reference_router as incident_reference_router
@@ -63,6 +64,7 @@ app.include_router(syslog_router)
 app.include_router(platform_router)
 app.include_router(systems_router)
 app.include_router(telegram_router)
+app.include_router(metrics_router)
 
 
 @app.exception_handler(RequestValidationError)

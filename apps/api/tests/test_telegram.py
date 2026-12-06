@@ -408,3 +408,91 @@ class RouteTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+SERVERS = [
+    {
+        "instance": "a:9100",
+        "name": "DB",
+        "state": "down",
+        "reasons": ["unreachable"],
+        "cpu": None,
+        "memory": None,
+        "disk": None,
+    },
+    {
+        "instance": "b:9100",
+        "name": "Web",
+        "state": "warning",
+        "reasons": ["disk"],
+        "cpu": 10.0,
+        "memory": 20.0,
+        "disk": 88.0,
+    },
+    {
+        "instance": "c:9100",
+        "name": "App",
+        "state": "healthy",
+        "reasons": [],
+        "cpu": 5.0,
+        "memory": 30.0,
+        "disk": 40.0,
+    },
+]
+
+
+class ServerTests(unittest.TestCase):
+    def test_easy_names_only_problems(self):
+        text = bot.render_status(snapshot(), "easy", "uz", "lab", servers=SERVERS)
+        self.assertIn("DB: javob bermayapti", text)
+        self.assertIn("Web: ogohlantirish (disk deyarli to‘la)", text)
+        self.assertNotIn("App", text)
+        self.assertNotIn("Hammasi joyida", text)
+
+    def test_all_healthy_servers_count_as_watched(self):
+        self.assertIn(
+            "7 ta",
+            bot.render_status(snapshot(), "easy", "uz", "lab", servers=SERVERS[2:]),
+        )
+
+    def test_professional_and_expert(self):
+        pro = bot.render_status(
+            snapshot(), "professional", "en", "lab", servers=SERVERS
+        )
+        self.assertIn(
+            "Servers: <b>3</b> · healthy 1 · warning 1 · critical/down 1", pro
+        )
+        self.assertNotIn("App", pro)
+        expert = bot.render_status(snapshot(), "expert", "en", "lab", servers=SERVERS)
+        self.assertIn("App: healthy — CPU 5% · RAM 30% · Disk 40%", expert)
+
+    def test_no_prometheus_no_server_lines(self):
+        self.assertNotIn(
+            "Servers",
+            bot.render_status(snapshot(), "professional", "en", "lab", servers=None),
+        )
+
+    def test_changes_only_on_transitions(self):
+        store = {}
+        client = mock.MagicMock()
+        client.get.side_effect = store.get
+        client.set.side_effect = lambda k, v, ex: store.__setitem__(k, v)
+        client.__enter__.return_value = client
+        link = {"chat_id": 5, "org_id": uuid4(), "locale": "en"}
+        with mock.patch.object(bot, "connect_redis", return_value=client):
+            with mock.patch.object(bot, "servers_of", return_value=SERVERS):
+                first = bot.server_changes(None, link)
+                second = bot.server_changes(None, link)
+            healed = [{**SERVERS[0], "state": "healthy", "reasons": []}]
+            with mock.patch.object(bot, "servers_of", return_value=healed):
+                third = bot.server_changes(None, link)
+        self.assertEqual(len(first), 1)
+        self.assertIn("DB: not responding", first[0])
+        self.assertEqual(second, [])
+        self.assertIn("DB is healthy again", third[0])
+
+
+class FooterTests(unittest.TestCase):
+    def test_demo_note_once(self):
+        text = bot.render_status(BUSY, "expert", "en", "lab")
+        self.assertEqual(text.count("simulated collector"), 1)
