@@ -38,10 +38,10 @@ const overflow = (page) => page.evaluate(() => document.documentElement.scrollWi
 test("admin works an incident end to end in the browser", { skip: !password }, async () => {
   const { context, page } = await signIn("smoke-approver");
   try {
-    await page.goto(web + "/en/incidents");
+    await page.goto(web + "/en/incidents?new=1");
     await page.getByRole("heading", { name: "Incidents", level: 1 }).waitFor();
     await page.getByLabel("Title").fill(`Ransom note on file server ${run}`);
-    await page.getByLabel("Severity").last().selectOption("critical");
+    await page.locator("#new").getByLabel("Severity").selectOption("critical");
     await page.getByLabel("MITRE ATT&CK techniques").fill("T1486, t1490");
     await page.getByRole("button", { name: "New incident" }).click();
     await page.waitForURL(/\/en\/incidents\/[0-9a-f-]{36}\?result=saved/);
@@ -75,7 +75,7 @@ test("admin works an incident end to end in the browser", { skip: !password }, a
 test("vulnerability register and playbook library render; viewer is read-only", { skip: !password }, async () => {
   const { context, page } = await signIn("smoke-approver");
   try {
-    await page.goto(web + "/en/vulnerabilities");
+    await page.goto(web + "/en/vulnerabilities?new=1");
     await page.getByRole("heading", { name: "Vulnerabilities", level: 1 }).waitFor();
     await page.getByLabel("Title").fill(`OpenSSH regreSSHion ${run}`);
     await page.getByLabel("CVSS score (0.1–10)").fill("8.1");
@@ -129,7 +129,7 @@ test("syslog page: admin registers, disables and removes a source; viewer only r
   const name = `edge-fw-${run}`;
   const network = `198.51.100.${1 + Math.floor(Math.random() * 254)}/32`;
   try {
-    await page.goto(web + "/en/syslog");
+    await page.goto(web + "/en/syslog?tab=sources&new=1");
     await page.getByRole("heading", { name: "Syslog", level: 1 }).waitFor();
     assert.ok(await page.getByRole("heading", { name: /Receiver: Online/ }).isVisible());
     await page.getByLabel("Network or address").fill("10.0.0.0/8");
@@ -157,7 +157,7 @@ test("syslog page: admin registers, disables and removes a source; viewer only r
 
   const viewer = await signIn("smoke-viewer");
   try {
-    await viewer.page.goto(web + "/en/syslog");
+    await viewer.page.goto(web + "/en/syslog?tab=sources");
     await viewer.page.getByText("Viewers can read messages").waitFor();
     assert.equal(await viewer.page.getByRole("button", { name: "Register source" }).count(), 0);
     assert.equal(await viewer.page.getByRole("button", { name: "Disable" }).count(), 0);

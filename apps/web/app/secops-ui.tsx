@@ -28,3 +28,14 @@ export const formatWhen = (locale: Locale) => {
   const format = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
   return (value: string) => `${format.format(new Date(value))} UTC`;
 };
+
+/** A create form folded into a panel above the list: one click opens it, and it opens by itself when there
+ * is nothing listed yet, when the header button asked for it (?new=1) or when the last attempt failed. */
+export function CreatePanel({ title, open, children }: { title: string; open: boolean; children: ReactNode }) {
+  return (
+    <details className="panel inventory-panel create-panel" id="new" open={open}>
+      <summary><span className="plus" aria-hidden="true">+</span><span>{title}</span></summary>
+      <div className="create-body">{children}</div>
+    </details>
+  );
+}

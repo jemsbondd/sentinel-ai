@@ -28,3 +28,28 @@ Dashboards (`dashboards/`): `Widget`, `Kpi`, `Unavailable`, `Frame`, `MiniTopolo
 
 ## Data states
 `api.ts` returns `ok | unauthorized | forbidden | error | offline`; widgets add `empty | partial | stale`. Loading uses route `loading.tsx` skeletons. Demo data exists only on the signed-out preview and is labelled.
+
+## Layout patterns (2026-12-06)
+
+Every module page follows the same order so people find controls in the same place everywhere:
+
+1. **Header**: title and one-line purpose on the left; the page's primary action on the right
+   (`+ New incident`, `+ Record a vulnerability`, `+ Register source`). Viewers see a dashed
+   "read-only" note in the same spot instead of the button.
+2. **Result message** of the last action (saved / error), announced with `role=status` or `role=alert`.
+3. **KPIs** for the page.
+4. **Create panel** (`CreatePanel`, a `<details id="new">`): folded by default above the list, so the list
+   is never pushed below a long form. It opens by itself when the list is empty, when the header button asks
+   for it (`?new=1#new`), or when the last attempt failed so the person can correct it.
+5. **List** with filters. Filters (`AutoFilter`) apply as soon as a select or checkbox changes; text fields
+   apply on Enter. Without JavaScript the Filter button is shown and works the same way.
+6. Pages with two kinds of content use **tabs** (`.tabs`, links with `aria-current="page"`), e.g. Syslog
+   Messages / Sources. An organization without sources starts on Sources.
+
+**Top bar**: one row. Search on the left. On wide screens it shows the experience mode, a health dot,
+notifications, AI Copilot, fullscreen and the **account menu** (avatar, name, role). The account menu holds
+the theme, language and sign-out; on screens up to 64rem it also holds the experience mode. Signed-out
+visitors have no account menu, so mode and language stay in the bar.
+
+**Tables on phones** (`table.stack-mobile`, max 40rem): each row becomes a card. Each cell shows its column
+name from `data-label`, and the severity colour runs down the card's left edge.

@@ -5,6 +5,8 @@ import { isScopeCode, legalBases, scopeCopy, type ScopeAuthorization } from "../
 import { currentSession, inventoryRequest } from "../../session";
 import { AppShell } from "../../shell/AppShell";
 import { Submit } from "../../submit";
+import Link from "next/link";
+import { CreatePanel } from "../../secops-ui";
 
 type Check = { target: string; allowed: boolean; reason: keyof (typeof scopeCopy)["en"]["reasons"] };
 type ScopeEvent = { id: number; authorization_id: string; actor: string | null; action: keyof (typeof scopeCopy)["en"]["actions"]; detail: string; occurred_at: string };
@@ -44,6 +46,7 @@ export default async function Scope({ params, searchParams }: {
       <div className="inventory">
         <header className="page-head">
           <div><h1>{t.title}</h1><p className="muted">{t.intro}</p></div>
+          <div className="page-actions">{admin ? <Link className="btn primary" href={`/${locale}/scope?new=1#new`}>+ {t.create.title}</Link> : body && <p className="readonly-note">{t.viewer}</p>}</div>
         </header>
         <p className="banner scope-rules" role="note">{t.rules}</p>
         {result && <p className={result === "saved" ? "panel" : "error"} role={result === "saved" ? "status" : "alert"}>
@@ -62,6 +65,28 @@ export default async function Scope({ params, searchParams }: {
           </p>}
           <p className="muted"><small>{t.check.note}</small></p>
         </section>
+
+        {admin && <CreatePanel title={t.create.title}
+          open={search.new === "1" || (body !== null && !body.authorizations.length) || (result !== null && result !== "saved")}>
+            <form className="inventory-form scope-form" action={createAuthorization.bind(null, locale)}>
+              <label>{t.create.name}<input name="title" required minLength={3} maxLength={120} /></label>
+              <label>{t.create.owner}<input name="target_owner" required minLength={2} maxLength={120} /></label>
+              <label>{t.create.basis}<select name="legal_basis" defaultValue="own_assets">
+                {legalBases.map((b) => <option key={b} value={b}>{t.bases[b]}</option>)}
+              </select></label>
+              <label>{t.create.from}<input type="datetime-local" name="valid_from" required defaultValue={local(0)} /></label>
+              <label>{t.create.to}<input type="datetime-local" name="valid_to" required defaultValue={local(30)} /></label>
+              <label>{t.create.rps}<input type="number" name="max_rps" required min={1} max={100} defaultValue={5} /></label>
+              <label>{t.create.windowStart}<input type="time" name="window_start" /></label>
+              <label>{t.create.windowEnd}<input type="time" name="window_end" /></label>
+              <label className="wide">{t.create.include}<textarea name="include" required rows={4} placeholder={"192.168.10.0/24\nfileserver.lab.internal"} /></label>
+              <label className="wide">{t.create.exclude}<textarea name="exclude" rows={2} placeholder="192.168.10.1" /></label>
+              <label className="wide">{t.create.evidence}<input name="evidence_sha256" pattern="[0-9a-fA-F]{64}" maxLength={64} /></label>
+              <label className="wide">{t.create.notes}<textarea name="notes" rows={2} maxLength={1000} /></label>
+              <label className="log-check"><input type="checkbox" name="attestation" required />{t.create.attest}</label>
+              <Submit label={t.create.submit} pending={t.create.pending} />
+            </form>
+        </CreatePanel>}
 
         <section className="panel inventory-panel" aria-labelledby="list-title">
           <h2 id="list-title">{t.list}</h2>
@@ -106,28 +131,6 @@ export default async function Scope({ params, searchParams }: {
           </div>
         </section>
 
-        <section className="panel inventory-panel" aria-labelledby="create-title">
-          <h2 id="create-title">{t.create.title}</h2>
-          {!admin ? <p className="muted">{t.viewer}</p> :
-            <form className="inventory-form scope-form" action={createAuthorization.bind(null, locale)}>
-              <label>{t.create.name}<input name="title" required minLength={3} maxLength={120} /></label>
-              <label>{t.create.owner}<input name="target_owner" required minLength={2} maxLength={120} /></label>
-              <label>{t.create.basis}<select name="legal_basis" defaultValue="own_assets">
-                {legalBases.map((b) => <option key={b} value={b}>{t.bases[b]}</option>)}
-              </select></label>
-              <label>{t.create.from}<input type="datetime-local" name="valid_from" required defaultValue={local(0)} /></label>
-              <label>{t.create.to}<input type="datetime-local" name="valid_to" required defaultValue={local(30)} /></label>
-              <label>{t.create.rps}<input type="number" name="max_rps" required min={1} max={100} defaultValue={5} /></label>
-              <label>{t.create.windowStart}<input type="time" name="window_start" /></label>
-              <label>{t.create.windowEnd}<input type="time" name="window_end" /></label>
-              <label className="wide">{t.create.include}<textarea name="include" required rows={4} placeholder={"192.168.10.0/24\nfileserver.lab.internal"} /></label>
-              <label className="wide">{t.create.exclude}<textarea name="exclude" rows={2} placeholder="192.168.10.1" /></label>
-              <label className="wide">{t.create.evidence}<input name="evidence_sha256" pattern="[0-9a-fA-F]{64}" maxLength={64} /></label>
-              <label className="wide">{t.create.notes}<textarea name="notes" rows={2} maxLength={1000} /></label>
-              <label className="log-check"><input type="checkbox" name="attestation" required />{t.create.attest}</label>
-              <Submit label={t.create.submit} pending={t.create.pending} />
-            </form>}
-        </section>
 
         {admin && <section className="panel inventory-panel" aria-labelledby="events-title">
           <h2 id="events-title">{t.events}</h2>

@@ -113,7 +113,7 @@ test("activity log page streams events; viewer cannot delete", { skip: !password
 test("scope manager page: draft creation, target check and viewer read-only", { skip: !password }, async () => {
   const { context, page } = await signIn("smoke-user-other");
   try {
-    await page.goto(web + "/en/scope");
+    await page.goto(web + "/en/scope?new=1");
     await page.getByRole("heading", { name: "Scope Manager" }).waitFor();
     await page.getByLabel("Title", { exact: true }).fill(`Browser scope ${run}`);
     await page.getByLabel("Asset owner (organization or department)").fill("Lab team");

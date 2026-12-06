@@ -32,7 +32,7 @@ async function signedInState(username) {
       await page.getByLabel("Username").fill(username);
       await page.getByLabel("Password").fill(password);
       await page.getByRole("button", { name: "Sign in" }).click();
-      await page.getByRole("button", { name: "Sign out" }).waitFor();
+      await accountButton(page).waitFor();
       const state = await context.storageState();
       await context.close();
       return state;
@@ -48,13 +48,21 @@ async function session(username, viewport = { width: 1440, height: 900 }, colorS
   page.on("pageerror", (error) => problems.push("pageerror: " + error.message));
   page.on("console", (message) => { if (message.type() === "error") problems.push("console: " + message.text()); });
   await page.goto(web + "/en");
-  await page.getByRole("button", { name: "Sign out" }).waitFor();
+  await accountButton(page).waitFor();
   return { context, page, problems };
 }
 
+// Theme, and on narrow screens also mode, language and sign-out, live in the account menu of the top bar.
+const accountButton = (page) => page.getByRole("button", { name: /^(Account and display|Hisob va ko‘rinish):/ });
+async function viaMenu(page, locator) {
+  if (!(await locator.isVisible())) await accountButton(page).click();
+  return locator;
+}
+const closeMenu = (page) => page.keyboard.press("Escape");
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 const pickMode = async (page, mode) => {
-  await page.getByRole("radio", { name: names[mode] }).click();
+  await (await viaMenu(page, page.getByRole("radio", { name: names[mode] }))).click();
+  await closeMenu(page);
   await page.getByRole("heading", { level: 1, name: titles[mode] }).waitFor();
 };
 
@@ -67,7 +75,7 @@ test("experience modes switch instantly, persist across reloads and keep the ses
       await page.reload();
       await page.getByRole("heading", { level: 1, name: titles[mode] }).waitFor();
       assert.equal(await page.getByRole("radio", { name: names[mode] }).getAttribute("aria-checked"), "true");
-      await page.getByRole("button", { name: "Sign out" }).waitFor();
+      await accountButton(page).waitFor();
     }
     assert.deepEqual(problems, []);
   } finally { await context.close(); }
@@ -95,7 +103,8 @@ test("all nine themes apply, persist and never overflow", { skip }, async () => 
   const seen = new Set();
   try {
     for (const [id, label] of Object.entries(themes)) {
-      await page.getByLabel("Theme").selectOption({ label });
+      await (await viaMenu(page, page.getByLabel("Theme"))).selectOption({ label });
+      await closeMenu(page);
       await page.waitForFunction((theme) => document.documentElement.dataset.theme === theme, id);
       seen.add(await page.evaluate(() => getComputedStyle(document.body).backgroundColor));
       assert.equal(await overflow(page), 0, id);
@@ -105,7 +114,8 @@ test("all nine themes apply, persist and never overflow", { skip }, async () => 
       }
     }
     assert.ok(seen.size >= 8, "themes should produce distinct backgrounds");
-    await page.getByLabel("Theme").selectOption({ label: "Graphite" });
+    await (await viaMenu(page, page.getByLabel("Theme"))).selectOption({ label: "Graphite" });
+      await closeMenu(page);
     await page.waitForTimeout(400);
     await page.reload();
     assert.equal(await page.locator("html").getAttribute("data-theme"), "graphite");
@@ -199,7 +209,8 @@ test("screenshots", { skip: skip || !shots }, async () => {
   try {
     for (const mode of ["easy", "professional", "expert"]) {
       await pickMode(page, mode);
-      await page.getByLabel("Theme").selectOption({ label: "Cyber Dark" });
+      await (await viaMenu(page, page.getByLabel("Theme"))).selectOption({ label: "Cyber Dark" });
+      await closeMenu(page);
       await page.waitForTimeout(300);
       await page.screenshot({ path: join(shots, `mode-${mode}.png`), fullPage: true });
     }
@@ -217,12 +228,14 @@ test("screenshots", { skip: skip || !shots }, async () => {
     await page.screenshot({ path: join(shots, "mobile-expert.png"), fullPage: true });
     await pickMode(page, "easy");
     await page.screenshot({ path: join(shots, "mobile-easy.png"), fullPage: true });
-    await page.getByLabel("Theme").selectOption({ label: "Enterprise Light" });
+    await (await viaMenu(page, page.getByLabel("Theme"))).selectOption({ label: "Enterprise Light" });
+      await closeMenu(page);
     await page.waitForTimeout(300);
     await pickMode(page, "professional");
     await page.screenshot({ path: join(shots, "mobile-professional-light.png"), fullPage: true });
     await page.setViewportSize({ width: 2560, height: 1440 });
-    await page.getByLabel("Theme").selectOption({ label: "Command Center" });
+    await (await viaMenu(page, page.getByLabel("Theme"))).selectOption({ label: "Command Center" });
+      await closeMenu(page);
     await pickMode(page, "expert");
     await page.waitForTimeout(300);
     await page.screenshot({ path: join(shots, "wall-display-command-center.png") });

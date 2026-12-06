@@ -10,6 +10,13 @@ const username = process.env.SMOKE_USERNAME ?? "smoke-user";
 let browser;
 
 // Below 1024px the sidebar is an off-canvas drawer; open it like a user would before using a nav link.
+// Theme, and on narrow screens also mode, language and sign-out, live in the account menu of the top bar.
+const accountButton = (page) => page.getByRole("button", { name: /^(Account and display|Hisob va ko‘rinish):/ });
+async function viaMenu(page, locator) {
+  if (!(await locator.isVisible())) await accountButton(page).click();
+  return locator;
+}
+
 async function nav(page, name, options = {}) {
   await page.locator(".topbar").waitFor();
   const menu = page.getByRole("button", { name: /Open navigation|Navigatsiyani ochish/ });
@@ -47,7 +54,7 @@ for (const width of [320, 375, 768, 1440]) {
       assert.equal(await page.evaluate(() => document.activeElement.textContent), "Asosiy tarkibga o‘tish");
       await page.keyboard.press("Enter");
       assert.equal(await page.evaluate(() => document.activeElement.id), "main");
-      await page.getByRole("link", { name: "English" }).click();
+      await (await viaMenu(page, page.getByRole("link", { name: "English" }))).click();
       await page.getByRole("heading", { name: "Infrastructure overview" }).waitFor();
       assert.equal(await page.locator("html").getAttribute("lang"), "en");
       await nav(page, "Alerts", { exact: true });
@@ -71,13 +78,14 @@ test("web login, localized session and logout", { skip: !password }, async () =>
     await page.getByLabel("Username").fill(username);
     await page.getByLabel("Password").fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.getByRole("button", { name: "Sign out" }).waitFor();
+    await accountButton(page).waitFor();
     assert.ok(await page.getByText(username, { exact: true }).isVisible());
     const session = (await page.context().cookies()).find((cookie) => cookie.name === "sentinel_session");
     assert.equal(session?.httpOnly, true);
     assert.equal(session?.sameSite, "Lax");
 
-    await page.getByRole("link", { name: "O‘zbekcha" }).click();
+    await (await viaMenu(page, page.getByRole("link", { name: "O‘zbekcha" }))).click();
+    await accountButton(page).click();
     await page.getByRole("button", { name: "Chiqish" }).click();
     await page.getByRole("link", { name: "Kirish" }).waitFor();
     assert.ok(!(await page.context().cookies()).some((cookie) => cookie.name === "sentinel_session"));
@@ -103,7 +111,7 @@ test("authenticated inventory and interactive topology on mobile", { skip: !pass
     await page.getByRole("button", { name: "Application server", exact: true }).click();
     await page.getByRole("heading", { name: "Application server" }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
-    await page.getByRole("link", { name: "O‘zbekcha" }).click();
+    await (await viaMenu(page, page.getByRole("link", { name: "O‘zbekcha" }))).click();
     await page.getByRole("heading", { name: "Tarmoq topologiyasi" }).waitFor();
   } finally {
     await page.close();
@@ -132,7 +140,7 @@ test("mobile monitoring, alert audit and localization", { skip: !password }, asy
       await mkdir(preview, { recursive: true });
       await page.screenshot({ path: join(preview, "monitoring-en.png"), fullPage: true });
     }
-    await page.getByRole("link", { name: "O‘zbekcha" }).click();
+    await (await viaMenu(page, page.getByRole("link", { name: "O‘zbekcha" }))).click();
     await page.getByRole("heading", { name: "Kuzatuv jadvali" }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
     if (preview) await page.screenshot({ path: join(preview, "monitoring-uz.png"), fullPage: true });
@@ -158,7 +166,7 @@ test("collector settings and synthetic status at phone and tablet widths", { ski
       await page.setViewportSize({ width, height: 900 });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
     }
-    await page.getByRole("link", { name: "O‘zbekcha" }).click();
+    await (await viaMenu(page, page.getByRole("link", { name: "O‘zbekcha" }))).click();
     await page.getByRole("heading", { name: "Collector · Simulyatsiya" }).waitFor();
   } finally { await page.close(); }
 });
