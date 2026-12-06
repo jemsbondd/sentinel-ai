@@ -52,3 +52,14 @@ test("text and accent colors meet WCAG AA contrast on their surfaces in every th
     }
   }
 });
+
+test("the API and the database accept exactly the web's modes and themes", () => {
+  const auth = readFileSync(new URL("../../api/sentinel_api/auth.py", import.meta.url), "utf8");
+  const migration = readFileSync(new URL("../../api/sentinel_api/migrations/021_user_preferences.sql", import.meta.url), "utf8");
+  const quoted = (text) => [...text.matchAll(/["']([a-z-]+)["']/g)].map((match) => match[1]);
+  const literal = (name) => quoted(auth.match(new RegExp(`^${name} = Literal\\[([^\\]]*)\\]`, "m"))[1]);
+  assert.deepEqual(literal("Mode"), [...modes]);
+  assert.deepEqual(literal("Theme"), [...themes]);
+  assert.deepEqual(quoted(migration.match(/mode IN \(([^)]*)\)/)[1]), [...modes]);
+  assert.deepEqual(quoted(migration.match(/theme IN \(([^)]*)\)/)[1]), [...themes]);
+});

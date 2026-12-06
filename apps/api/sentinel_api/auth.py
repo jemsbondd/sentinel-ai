@@ -70,12 +70,27 @@ class LoginInput(BaseModel):
 
 
 Mode = Literal["easy", "professional", "expert"]
+Theme = Literal[
+    "cyber-dark",
+    "cyber-blue",
+    "cyber-green",
+    "cyber-purple",
+    "graphite",
+    "enterprise-light",
+    "oled-black",
+    "command-center",
+    "cyberpunk",
+]
 
 
 class Session(BaseModel):
     access_token: str
     expires_in: int = SESSION_SECONDS
     mode: Mode = "professional"
+    # False when `mode` is only the one assigned with the account (see preferences.py).
+    mode_saved: bool = False
+    # The account's saved theme (see preferences.py); None until the person picks one.
+    theme: Theme | None = None
     password_change_required: bool = False
 
 
@@ -159,9 +174,12 @@ def login(payload: LoginInput) -> Session:
         limit_attempts(username)
         with connect_postgres() as connection:
             row = connection.execute(
-                """SELECT id, password_salt, password_hash, experience_mode, disabled,
-                          must_change_password
-                   FROM local_accounts WHERE username = %s""",
+                """SELECT a.id, a.password_salt, a.password_hash,
+                          COALESCE(p.mode, a.experience_mode), a.disabled,
+                          a.must_change_password, p.theme, p.mode IS NOT NULL
+                   FROM local_accounts a
+                   LEFT JOIN user_preferences p ON p.account_id = a.id
+                   WHERE a.username = %s""",
                 (username,),
             ).fetchone()
 
@@ -192,7 +210,13 @@ def login(payload: LoginInput) -> Session:
         raise unavailable() from error
 
     log_sign_in(row[0], username, ok=True)
-    return Session(access_token=token, mode=row[3], password_change_required=row[5])
+    return Session(
+        access_token=token,
+        mode=row[3],
+        mode_saved=row[7],
+        theme=row[6],
+        password_change_required=row[5],
+    )
 
 
 def session_index(account_id) -> str:

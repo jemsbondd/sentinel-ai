@@ -7,6 +7,7 @@ import { LanguageSwitch, NazarMark } from "../chrome";
 import { homeCopy, moduleSection, sections, type SectionId } from "../home-copy";
 import type { Locale } from "../messages";
 import { colorScheme, modeCookie, modes, rememberPreference, themeCookie, themes, type Mode, type Theme } from "../preferences";
+import { savePreferences } from "../preferences-actions";
 import { Submit } from "../submit";
 import { copy } from "../ui-copy";
 import { Icon, type IconName } from "./Icon";
@@ -120,15 +121,25 @@ export function ShellClient(props: ShellProps) {
     else void document.documentElement.requestFullscreen().catch(() => undefined);
   };
 
+  // Signed in, the choice is also saved on the account so it follows the person to other browsers.
+  // The cookie is the local cache: it applies at once even if the API is slow or unreachable. A failed
+  // save is deliberately quiet: this browser keeps the choice, and the next sign-in here uploads it again
+  // (see signIn in session.ts) while the account still has nothing saved.
+  const signedIn = Boolean(account?.username) && !mustChange;
+  const remember = (change: { mode?: Mode; theme?: Theme }) => {
+    if (signedIn) void savePreferences(change).catch(() => false);
+  };
   const chooseMode = (next: Mode) => {
     if (next === mode) return;
     applyRootAttributes({ "data-mode": next });
     rememberPreference(modeCookie, next);
     startTransition(() => router.refresh());
+    remember({ mode: next });
   };
   const chooseTheme = (next: Theme) => {
     applyRootAttributes({ "data-theme": next }, colorScheme(next)); // instant; the cookie makes it stick across reloads
     rememberPreference(themeCookie, next);
+    remember({ theme: next });
   };
 
   const visibleGroups = useMemo(() => {
