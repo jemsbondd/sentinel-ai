@@ -192,6 +192,11 @@ services:
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_TIMEZONE: ${TELEGRAM_TIMEZONE:-Asia/Tashkent}
       IPHUB_API_KEY: ${IPHUB_API_KEY:-}
+      ABUSEIPDB_API_KEY: ${ABUSEIPDB_API_KEY:-}
+      GREYNOISE_API_KEY: ${GREYNOISE_API_KEY:-}
+      OTX_API_KEY: ${OTX_API_KEY:-}
+      VIRUSTOTAL_API_KEY: ${VIRUSTOTAL_API_KEY:-}
+      ABUSECH_AUTH_KEY: ${ABUSECH_AUTH_KEY:-}
       PROMETHEUS_URL: ${PROMETHEUS_URL:-}
       PROMETHEUS_ORGS: ${PROMETHEUS_ORGS:-}
       WORKER_HEARTBEAT_FILE: /tmp/heartbeat
@@ -221,6 +226,46 @@ services:
       interval: 15s
       timeout: 5s
       start_period: 30s
+      retries: 3
+
+  # Optional threat intelligence: `--profile intel`. Downloads public blocklists, CISA KEV and EPSS, and asks
+  # the reputation services whose keys are set about public attacker addresses. Outbound HTTPS only.
+  intel:
+    restart: unless-stopped
+    profiles: [intel]
+    networks: [data, intel]
+    image: sentinel-api-local
+    pull_policy: never
+    command: [python, -m, sentinel_api.intel_worker]
+    environment:
+      ABUSEIPDB_API_KEY: ${ABUSEIPDB_API_KEY:-}
+      GREYNOISE_API_KEY: ${GREYNOISE_API_KEY:-}
+      OTX_API_KEY: ${OTX_API_KEY:-}
+      VIRUSTOTAL_API_KEY: ${VIRUSTOTAL_API_KEY:-}
+      ABUSECH_AUTH_KEY: ${ABUSECH_AUTH_KEY:-}
+      WORKER_HEARTBEAT_FILE: /tmp/heartbeat
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-sentinel}
+      POSTGRES_USER: ${POSTGRES_USER:-sentinel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp:size=1m]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    stop_grace_period: 20s
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, sys, time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/heartbeat') < 300 else 1)"
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
       retries: 3
 
   # Optional real metrics: `--profile metrics`. Prometheus scrapes node_exporter (this host) and any servers
@@ -403,6 +448,8 @@ networks:
   ingest:
   # Only the Telegram bot joins this network: outbound HTTPS to api.telegram.org.
   telegram:
+  # Only the threat intelligence worker joins this network: outbound HTTPS to the feeds and services.
+  intel:
   # Prometheus and node_exporter; the API joins to query Prometheus. Not internal, so Prometheus can
   # scrape servers on your LAN; nothing on it publishes a host port.
   metrics:

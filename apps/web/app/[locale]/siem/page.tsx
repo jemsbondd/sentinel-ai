@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { intelCopy, verdictTone, type Verdict } from "../../intel-copy";
 import { isLocale } from "../../messages";
 import { formatWhen } from "../../secops-ui";
 import { currentSession, inventoryRequest } from "../../session";
@@ -10,7 +11,7 @@ import { EventTable, SevChip, Timeline, type SiemEvent } from "../../siem-ui";
 type Summary = {
   counts: { attack: Partial<Record<SiemEvent["severity"], number>>; system: Partial<Record<SiemEvent["severity"], number>> };
   timeline: { hour: string; attacks: number; problems: number }[];
-  attackers: { ip: string; events: number; repeats: number; last_seen: string; country: string | null; attacks: string[] }[];
+  attackers: { ip: string; events: number; repeats: number; last_seen: string; country: string | null; attacks: string[]; intel?: { verdict: Verdict; feeds: string[]; summary: string | null } | null }[];
   attacks: { name: string; vendor: string | null; events: number; sources: number }[];
   open_problems: SiemEvent[];
   analyzer: { online: boolean };
@@ -25,6 +26,7 @@ export default async function Siem({ params, searchParams }: {
   if (!isLocale(locale)) notFound();
   if (!(await currentSession())?.username) redirect(`/${locale}/sign-in`);
   const t = siemCopy[locale];
+  const ti = intelCopy[locale];
   const search = await searchParams;
   const hours = hoursOf(one(search.hours));
   const family = one(search.family) === "attack" || one(search.family) === "system" ? one(search.family)! : "";
@@ -79,7 +81,9 @@ export default async function Siem({ params, searchParams }: {
                   <tbody>{summary.attackers.map((a) => (
                     <tr key={a.ip}>
                       <td data-label={t.cols.ip}><Link href={keep({ ip: a.ip })}><code>{a.ip}</code></Link>{a.country ? <span className="muted small"> · {a.country}</span> : null}<br />
-                        <Link className="small" href={`/${locale}/hunting?q=${encodeURIComponent(a.ip)}&hours=${hours}`}>{t.pivot} →</Link></td>
+                        {a.intel && a.intel.verdict !== "unknown" && <><span className={`chip sev sev-${verdictTone[a.intel.verdict]}`} title={a.intel.summary ?? undefined}>{ti.verdicts[a.intel.verdict]}</span>{a.intel.summary && <span className="muted small"> {a.intel.summary}</span>}<br /></>}
+                        <Link className="small" href={`/${locale}/hunting?q=${encodeURIComponent(a.ip)}&hours=${hours}`}>{t.pivot} →</Link>{" · "}
+                        <Link className="small" href={`/${locale}/integrations?ip=${encodeURIComponent(a.ip)}`}>{ti.check} →</Link></td>
                       <td data-label={t.cols.events}>{a.events}{a.repeats ? <span className="muted small"> (×{a.repeats})</span> : null}</td>
                       <td data-label={t.cols.attack} className="small">{a.attacks.join(", ")}</td>
                       <td data-label={t.cols.last}>{when(a.last_seen)}</td>

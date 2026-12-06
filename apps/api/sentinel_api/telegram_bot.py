@@ -26,7 +26,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import psycopg
 from redis.exceptions import RedisError
 
-from . import attacks, metrics, system_events
+from . import attacks, metrics, system_events, threat_intel
 from .activity import write_event
 from .credentials import digest
 from .storage import connect_postgres, connect_redis
@@ -191,6 +191,20 @@ T = {
         "atk_action": "🎬 Harakat",
         "atk_msg": "📝 Xabar",
         "atk_vpn": "🕵️ VPN/Proxy",
+        "ti_title": "🧠 Tahdid razvedkasi",
+        "ti_verdict": {
+            "malicious": "⛔ Xavfli manzil",
+            "suspicious": "⚠️ Shubhali manzil",
+            "benign": "✅ Ishonchli xizmat (bloklamang)",
+            "unknown": "❔ Ma’lum xavf topilmadi",
+        },
+        "ti_lists": "Ro‘yxatlarda",
+        "ti_reports": "{score}% · {n} ta shikoyat",
+        "ti_scanner": "internet skaneri",
+        "ti_riot": "ma’lum xizmat",
+        "ti_engines": "{m}/{n} antivirus xavfli degan",
+        "ti_pulses": "{n} ta tahdid hisoboti",
+        "ti_more": "Ko‘proq manba: Nazar’da AbuseIPDB, GreyNoise, OTX, VirusTotal kalitlarini qo‘shing",
         "atk_isp": "🏢 ISP",
         "atk_firewall": "Firewall",
         "rep": {
@@ -366,6 +380,20 @@ T = {
         "atk_action": "🎬 Действие",
         "atk_msg": "📝 Сообщение",
         "atk_vpn": "🕵️ VPN/Proxy",
+        "ti_title": "🧠 Разведка угроз",
+        "ti_verdict": {
+            "malicious": "⛔ Вредоносный адрес",
+            "suspicious": "⚠️ Подозрительный адрес",
+            "benign": "✅ Известный сервис (не блокируйте)",
+            "unknown": "❔ Известных угроз не найдено",
+        },
+        "ti_lists": "В списках",
+        "ti_reports": "{score}% · жалоб: {n}",
+        "ti_scanner": "интернет-сканер",
+        "ti_riot": "известный сервис",
+        "ti_engines": "{m}/{n} антивирусов считают опасным",
+        "ti_pulses": "отчётов об угрозах: {n}",
+        "ti_more": "Больше источников: добавьте в Nazar ключи AbuseIPDB, GreyNoise, OTX, VirusTotal",
         "atk_isp": "🏢 ISP",
         "atk_firewall": "Firewall",
         "rep": {
@@ -537,6 +565,20 @@ T = {
         "atk_action": "🎬 Action",
         "atk_msg": "📝 Message",
         "atk_vpn": "🕵️ VPN/Proxy",
+        "ti_title": "🧠 Threat intelligence",
+        "ti_verdict": {
+            "malicious": "⛔ Malicious address",
+            "suspicious": "⚠️ Suspicious address",
+            "benign": "✅ Known benign service (do not block)",
+            "unknown": "❔ No known threat found",
+        },
+        "ti_lists": "Listed by",
+        "ti_reports": "{score}% · {n} reports",
+        "ti_scanner": "internet scanner",
+        "ti_riot": "known service",
+        "ti_engines": "{m}/{n} engines say malicious",
+        "ti_pulses": "{n} threat reports",
+        "ti_more": "More sources: add AbuseIPDB, GreyNoise, OTX, VirusTotal keys in Nazar",
         "atk_isp": "🏢 ISP",
         "atk_firewall": "Firewall",
         "rep": {
@@ -1359,6 +1401,7 @@ def render_attack(
     rep: dict | None,
     rep_state: str,
     source: str | None = None,
+    intel: dict | None = None,
 ) -> str:
     """An attack from any supported firewall/IDS in the owner's layout. `rep_state`: ok | off | private | fail.
 
@@ -1417,7 +1460,55 @@ def render_attack(
     public = attacks.public_ip(event["src_ip"])
     if public:
         lines.append(f'  🔗 <a href="https://iphub.info/?ip={public}">IPHub</a>')
+    if intel:
+        lines += [LINE, t["ti_title"], f"  {t['ti_verdict'][intel['verdict']]}"]
+        lines += render_intel(intel, t)
     return "\n".join(lines)
+
+
+def render_intel(intel: dict, t: dict) -> list[str]:
+    def link(url, name):
+        return f'<a href="{html.escape(url, quote=True)}">{esc(name)}</a>'
+
+    out = []
+    if intel["feeds"]:
+        out.append(
+            f"  📋 {t['ti_lists']}: {esc(', '.join(f['label'] for f in intel['feeds']))}"
+        )
+    p = intel["providers"]
+    if a := p.get("abuseipdb"):
+        out.append(
+            f"  📊 {link(a['link'], 'AbuseIPDB')}: {t['ti_reports'].format(score=a['score'], n=a['reports'])}"
+        )
+    if g := p.get("greynoise"):
+        if g.get("seen"):
+            kind = (
+                t["ti_riot"]
+                if g.get("riot")
+                else t["ti_scanner"]
+                if g.get("noise")
+                else ""
+            )
+            text = " · ".join(
+                x for x in (g.get("classification"), kind, g.get("name")) if x
+            )
+            out.append(f"  📡 {link(g['link'], 'GreyNoise')}: {esc(text or '—')}")
+    if vt := p.get("virustotal"):
+        out.append(
+            f"  🧬 {link(vt['link'], 'VirusTotal')}: {t['ti_engines'].format(m=vt['malicious'], n=vt['engines'])}"
+        )
+    if (o := p.get("otx")) and o.get("pulses"):
+        out.append(
+            f"  👽 {link(o['link'], 'OTX')}: {t['ti_pulses'].format(n=o['pulses'])}"
+        )
+    if (tf := p.get("threatfox")) and tf.get("hits"):
+        name = (
+            " · ".join(x for x in (tf.get("malware"), tf.get("threat")) if x) or "IOC"
+        )
+        out.append(f"  🦠 {link(tf['link'], 'ThreatFox')}: {esc(name)}")
+    if not p and not threat_intel.configured():
+        out.append(f"  <i>{t['ti_more']}</i>")
+    return out
 
 
 def attack_icon(event: dict) -> str:
@@ -1625,6 +1716,10 @@ def attack_messages(client, connection, link: dict, events: list) -> list[str]:
             else:
                 rep = attacks.reputation(event["src_ip"])
                 rep_state = "ok" if rep else "fail"
+        try:
+            known = threat_intel.lookup(connection, event["src_ip"])
+        except psycopg.Error:
+            known = None
         out.append(
             render_attack(
                 event,
@@ -1633,6 +1728,7 @@ def attack_messages(client, connection, link: dict, events: list) -> list[str]:
                 rep,
                 rep_state,
                 source,
+                known,
             )
         )
     if skipped and len(out) >= ATTACK_MESSAGES_PER_ROUND:

@@ -6,7 +6,7 @@ export type NavId =
   | "siem" | "incidents" | "hunting" | "mitre" | "logs" | "vulns" | "playbooks"
   | "dashboards" | "syslog" | "configs"
   | "scope" | "webscan" | "systems" | "platform"
-  | "knowledge" | "aiModels" | "pentest" | "aiShield" | "learning" | "lab" | "agents";
+  | "knowledge" | "aiModels" | "pentest" | "aiShield" | "learning" | "lab" | "agents" | "integrations";
 
 /** `planned` entries have a page that describes the module honestly but no implementation yet. */
 export type NavEntry = { id: NavId; icon: IconName; path: string; planned?: boolean };
@@ -26,6 +26,7 @@ const entries = {
   topology: { id: "topology", icon: "network", path: "/topology" },
   scope: { id: "scope", icon: "target", path: "/scope" },
   webscan: { id: "webscan", icon: "search", path: "/webscan" },
+  integrations: { id: "integrations", icon: "network", path: "/integrations" },
   systems: { id: "systems", icon: "layers", path: "/systems" },
   platform: { id: "platform", icon: "user", path: "/platform" },
   knowledge: { id: "knowledge", icon: "book", path: "/knowledge" },
@@ -58,13 +59,13 @@ const directions: NavGroup[] = [
 export const navigation: Record<Mode, NavGroup[]> = {
   easy: [
     ...directions,
-    { id: "operate", items: pick("assets", "siem", "agents", "logs", "knowledge") },
+    { id: "operate", items: pick("assets", "siem", "agents", "integrations", "logs", "knowledge") },
     { id: "admin", items: pick("platform") },
   ],
   professional: [
     ...directions,
     { id: "infrastructure", items: pick("assets", "topology", "systems", "monitoring", "configs") },
-    { id: "security", items: pick("siem", "incidents", "vulns", "playbooks", "scope", "webscan", "syslog", "hunting", "logs") },
+    { id: "security", items: pick("siem", "incidents", "vulns", "playbooks", "scope", "webscan", "syslog", "hunting", "integrations", "logs") },
     { id: "ai", items: pick("agents", "knowledge", "aiModels") },
     { id: "planned", items: pick("dashboards") },
     { id: "admin", items: pick("platform") },
@@ -72,7 +73,7 @@ export const navigation: Record<Mode, NavGroup[]> = {
   expert: [
     ...directions,
     { id: "infrastructure", items: pick("assets", "topology", "systems", "monitoring", "configs") },
-    { id: "security", items: pick("siem", "incidents", "vulns", "playbooks", "mitre", "scope", "webscan", "syslog", "hunting", "logs") },
+    { id: "security", items: pick("siem", "incidents", "vulns", "playbooks", "mitre", "scope", "webscan", "syslog", "hunting", "integrations", "logs") },
     { id: "ai", items: pick("agents", "knowledge", "aiModels") },
     { id: "planned", items: pick("dashboards", "pentest", "aiShield", "learning", "lab") },
     { id: "admin", items: pick("platform") },

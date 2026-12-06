@@ -18,7 +18,7 @@ export const sections: Record<SectionId, { column: Column; path: string; icon: I
 /** Which direction an existing module page belongs to, so every inner page can show where it is. */
 export const moduleSection: Record<string, SectionId> = {
   monitoring: "status", assets: "status", topology: "status", systems: "status",
-  syslog: "security", vulnerabilities: "security", mitre: "security", siem: "security", hunting: "security", agents: "security", "ai-shield": "security",
+  syslog: "security", vulnerabilities: "security", mitre: "security", siem: "security", hunting: "security", agents: "security", integrations: "security", "ai-shield": "security",
   incidents: "blue", playbooks: "blue",
   scope: "red", webscan: "red", pentest: "red", lab: "red",
   logs: "operations", configs: "operations", dashboards: "operations",
@@ -29,7 +29,7 @@ export type ModuleLink = { href: string; kind: "live" | "simulated" | "planned" 
 export const sectionModules: Record<SectionId, Record<string, ModuleLink>> = {
   alerts: { monitoring: { href: "/monitoring", kind: "simulated" }, syslog: { href: "/syslog", kind: "live" }, logs: { href: "/logs", kind: "live" } },
   status: { assets: { href: "/assets", kind: "live" }, topology: { href: "/topology", kind: "simulated" }, monitoring: { href: "/monitoring", kind: "simulated" }, systems: { href: "/systems", kind: "live" } },
-  security: { incidents: { href: "/incidents", kind: "live" }, vulns: { href: "/vulnerabilities", kind: "live" }, syslog: { href: "/syslog", kind: "live" }, mitre: { href: "/mitre", kind: "live" }, siem: { href: "/siem", kind: "live" }, hunting: { href: "/hunting", kind: "live" }, agents: { href: "/agents", kind: "live" } },
+  security: { incidents: { href: "/incidents", kind: "live" }, vulns: { href: "/vulnerabilities", kind: "live" }, syslog: { href: "/syslog", kind: "live" }, mitre: { href: "/mitre", kind: "live" }, siem: { href: "/siem", kind: "live" }, hunting: { href: "/hunting", kind: "live" }, agents: { href: "/agents", kind: "live" }, integrations: { href: "/integrations", kind: "live" } },
   operations: { assets: { href: "/assets", kind: "live" }, systems: { href: "/systems", kind: "live" }, monitoring: { href: "/monitoring", kind: "simulated" }, logs: { href: "/logs", kind: "live" }, configs: { href: "/configs", kind: "live" } },
   blue: { incidents: { href: "/incidents", kind: "live" }, playbooks: { href: "/playbooks", kind: "live" }, mitre: { href: "/mitre", kind: "live" }, logs: { href: "/logs", kind: "live" } },
   red: { scope: { href: "/scope", kind: "live" }, webscan: { href: "/webscan", kind: "live" }, systems: { href: "/systems", kind: "live" }, vulns: { href: "/vulnerabilities", kind: "live" }, pentest: { href: "/pentest", kind: "planned" }, lab: { href: "/lab", kind: "planned" } },
@@ -48,7 +48,7 @@ const en = {
   moduleNames: {
     monitoring: "Monitoring checks", syslog: "Syslog", logs: "Activity log", assets: "Asset inventory", topology: "Network topology",
     systems: "Systems and projects", incidents: "Incidents", vulns: "Vulnerabilities", mitre: "MITRE ATT&CK", siem: "SIEM (attacks and device events)", hunting: "Threat hunting (log search)", agents: "AI agent: incidents and proposals",
-    playbooks: "Response playbooks", scope: "Scope Manager", webscan: "Web checks (ZAP, passive)", pentest: "Pentest Center", lab: "Security Lab", configs: "Configuration history",
+    integrations: "Threat intelligence and integrations", playbooks: "Response playbooks", scope: "Scope Manager", webscan: "Web checks (ZAP, passive)", pentest: "Pentest Center", lab: "Security Lab", configs: "Configuration history",
   } as Record<string, string>,
   badges: { open: "{n} open", down: "{n} not responding", active: "{n} active", authorized: "{n} authorizations in force" },
   sections: {
@@ -88,7 +88,7 @@ const uz: Copy = {
   moduleNames: {
     monitoring: "Monitoring tekshiruvlari", syslog: "Syslog", logs: "Faoliyat logi", assets: "Aktivlar inventari", topology: "Tarmoq topologiyasi",
     systems: "Tizimlar va loyihalar", incidents: "Hodisalar", vulns: "Zaifliklar", mitre: "MITRE ATT&CK", siem: "SIEM (hujumlar va qurilma hodisalari)", hunting: "Tahdid qidiruvi (loglar)", agents: "AI agent: insidentlar va takliflar",
-    playbooks: "Javob ssenariylari", scope: "Ruxsat doirasi", webscan: "Veb tekshiruv (ZAP, passiv)", pentest: "Pentest markazi", lab: "Xavfsizlik laboratoriyasi", configs: "Konfiguratsiya tarixi",
+    integrations: "Tahdid razvedkasi va integratsiyalar", playbooks: "Javob ssenariylari", scope: "Ruxsat doirasi", webscan: "Veb tekshiruv (ZAP, passiv)", pentest: "Pentest markazi", lab: "Xavfsizlik laboratoriyasi", configs: "Konfiguratsiya tarixi",
   },
   badges: { open: "{n} ta ochiq", down: "{n} ta javob bermayapti", active: "{n} ta faol", authorized: "{n} ta amaldagi ruxsat" },
   sections: {
@@ -126,7 +126,7 @@ const ru: Copy = {
   moduleNames: {
     monitoring: "Проверки мониторинга", syslog: "Syslog", logs: "Журнал действий", assets: "Реестр активов", topology: "Топология сети",
     systems: "Системы и проекты", incidents: "Инциденты", vulns: "Уязвимости", mitre: "MITRE ATT&CK", siem: "SIEM (атаки и события устройств)", hunting: "Поиск угроз (журналы)", agents: "AI-агент: инциденты и предложения",
-    playbooks: "Сценарии реагирования", scope: "Область разрешений", webscan: "Веб-проверки (ZAP, пассивно)", pentest: "Центр пентеста", lab: "Лаборатория безопасности", configs: "История конфигураций",
+    integrations: "Разведка угроз и интеграции", playbooks: "Сценарии реагирования", scope: "Область разрешений", webscan: "Веб-проверки (ZAP, пассивно)", pentest: "Центр пентеста", lab: "Лаборатория безопасности", configs: "История конфигураций",
   },
   badges: { open: "открыто: {n}", down: "не отвечают: {n}", active: "активно: {n}", authorized: "действующих разрешений: {n}" },
   sections: {

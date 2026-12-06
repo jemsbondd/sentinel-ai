@@ -24,7 +24,7 @@ export type Incident = {
 export type IncidentStats = { active: number; critical: number; high: number; open: number; resolved_30d: number; mttr_seconds: number | null };
 export type Vulnerability = {
   id: string; ref: string; title: string; description: string; remediation: string; severity: Severity; cvss: number | null;
-  cvss_vector: string | null; cve: string[]; cwe: string | null; asset_id: string | null; asset_name: string | null; asset_address: string | null;
+  cvss_vector: string | null; cve: string[]; kev?: string[]; kev_ransomware?: boolean | null; epss?: number | null; epss_percentile?: number | null; cwe: string | null; asset_id: string | null; asset_name: string | null; asset_address: string | null;
   status: VulnStatus; accepted_until: string | null; due_at: string; occurrences: number; first_seen: string; last_seen: string;
   resolved_at: string | null; overdue: boolean; acceptance_expired: boolean; created_by: string | null;
 };
