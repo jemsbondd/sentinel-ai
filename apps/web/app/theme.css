@@ -1,4 +1,4 @@
-/* Sentinel AI design tokens. Components only read semantic tokens; themes only define them. */
+/* Nazar design tokens. Components only read semantic tokens; themes only define them. */
 :root,
 html[data-theme="cyber-dark"] {
   --bg: #080d16; --bg-2: #0d1624; --surface: #111c2d; --surface-2: #17243a;

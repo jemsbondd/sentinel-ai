@@ -76,7 +76,7 @@ const en = {
     events: { created: "Recorded", seen_again: "Reported again", status: "Status changed" },
   },
   playbooks: {
-    title: "Response playbooks", intro: "Step-by-step checklists for common incidents, organised by the NIST SP 800-61 phases. A person performs each step and ticks it off on the incident; Sentinel never executes anything.",
+    title: "Response playbooks", intro: "Step-by-step checklists for common incidents, organised by the NIST SP 800-61 phases. A person performs each step and ticks it off on the incident; Nazar never executes anything.",
     steps: "steps", used: "Used in {runs} incidents, {finished} completed", phase: { detect: "Detect and analyse", contain: "Contain", eradicate: "Eradicate", recover: "Recover", lessons: "Lessons learned" },
     techniques: "Covers techniques", howTo: "To use a playbook, open an incident and attach it there.",
   },
@@ -133,7 +133,7 @@ const uz: typeof en = {
     events: { created: "Qayd etildi", seen_again: "Yana xabar qilindi", status: "Holat o‘zgardi" },
   },
   playbooks: {
-    title: "Javob ssenariylari", intro: "Ko‘p uchraydigan incidentlar uchun NIST SP 800-61 bosqichlari bo‘yicha qadamma-qadam ro‘yxatlar. Har bir qadamni inson bajaradi va incidentda belgilaydi; Sentinel hech narsani o‘zi bajarmaydi.",
+    title: "Javob ssenariylari", intro: "Ko‘p uchraydigan incidentlar uchun NIST SP 800-61 bosqichlari bo‘yicha qadamma-qadam ro‘yxatlar. Har bir qadamni inson bajaradi va incidentda belgilaydi; Nazar hech narsani o‘zi bajarmaydi.",
     steps: "qadam", used: "{runs} ta incidentda ishlatilgan, {finished} tasi tugallangan", phase: { detect: "Aniqlash va tahlil", contain: "Cheklash", eradicate: "Bartaraf etish", recover: "Tiklash", lessons: "Xulosalar" },
     techniques: "Qamrab olgan texnikalar", howTo: "Ssenariyni ishlatish uchun incidentni oching va uni o‘sha yerda biriktiring.",
   },
@@ -190,7 +190,7 @@ const ru: typeof en = {
     events: { created: "Записана", seen_again: "Сообщена повторно", status: "Статус изменён" },
   },
   playbooks: {
-    title: "Сценарии реагирования", intro: "Пошаговые чек-листы для типовых инцидентов по фазам NIST SP 800-61. Каждый шаг выполняет человек и отмечает его в инциденте; Sentinel ничего не исполняет.",
+    title: "Сценарии реагирования", intro: "Пошаговые чек-листы для типовых инцидентов по фазам NIST SP 800-61. Каждый шаг выполняет человек и отмечает его в инциденте; Nazar ничего не исполняет.",
     steps: "шагов", used: "Использован в {runs} инцидентах, завершён в {finished}", phase: { detect: "Обнаружение и анализ", contain: "Локализация", eradicate: "Устранение", recover: "Восстановление", lessons: "Извлечённые уроки" },
     techniques: "Покрывает техники", howTo: "Чтобы использовать сценарий, откройте инцидент и прикрепите его там.",
   },

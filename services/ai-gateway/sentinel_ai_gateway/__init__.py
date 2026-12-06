@@ -1,4 +1,4 @@
-"""Sentinel AI Gateway: provider-agnostic access to local and (future) external models."""
+"""Nazar Gateway: provider-agnostic access to local and (future) external models."""
 
 from __future__ import annotations
 

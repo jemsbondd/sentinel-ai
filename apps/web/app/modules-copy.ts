@@ -41,7 +41,7 @@ const en: Record<RoadmapModule, Entry> = {
     summary: "Keep a history of device configurations and see exactly what changed between two versions.",
     will: ["Upload or paste a configuration per asset", "Side-by-side difference between versions", "Passwords, keys and SNMP communities are masked before storage"],
     needs: ["Configuration snapshots table", "Later: read-only backup over SSH with a stored credential and an approved scope"],
-    guard: ["Sentinel never pushes a configuration to a device", "Secrets are masked before they are saved, not only when shown"],
+    guard: ["Nazar never pushes a configuration to a device", "Secrets are masked before they are saved, not only when shown"],
   },
   siem: {
     summary: "Correlate events from syslog, the activity log and monitoring into alerts and incidents.",
@@ -81,7 +81,7 @@ const en: Record<RoadmapModule, Entry> = {
   },
   agents: {
     summary: "Specialised AI assistants (SOC analyst, network analyst, report writer) that use typed, read-only tools.",
-    will: ["Agent profiles with an allowed tool list and output schema", "Tools call Sentinel's own API with the user's permissions", "Change requests become proposals that a person approves"],
+    will: ["Agent profiles with an allowed tool list and output schema", "Tools call Nazar's own API with the user's permissions", "Change requests become proposals that a person approves"],
     needs: ["A configured AI model (Model Manager)", "The policy engine for proposals"],
     guard: ["No shell, raw network or credential access", "An agent cannot change its own permissions or policies"],
   },
@@ -98,7 +98,7 @@ const uz: Record<RoadmapModule, Entry> = {
     summary: "Qurilma konfiguratsiyalari tarixini saqlash va ikki versiya orasida nima o‘zgarganini aniq ko‘rish.",
     will: ["Har bir aktiv uchun konfiguratsiyani yuklash yoki joylash", "Versiyalar orasidagi farqni yonma-yon ko‘rish", "Parollar, kalitlar va SNMP community saqlashdan oldin yashiriladi"],
     needs: ["Konfiguratsiya nusxalari jadvali", "Keyinroq: saqlangan kirish ma’lumoti va tasdiqlangan doira bilan SSH orqali faqat o‘qish"],
-    guard: ["Sentinel hech qachon qurilmaga konfiguratsiya yubormaydi", "Maxfiy qiymatlar ko‘rsatishda emas, saqlashdan oldin yashiriladi"],
+    guard: ["Nazar hech qachon qurilmaga konfiguratsiya yubormaydi", "Maxfiy qiymatlar ko‘rsatishda emas, saqlashdan oldin yashiriladi"],
   },
   siem: {
     summary: "Syslog, faoliyat logi va monitoring hodisalarini bog‘lab, alert va incidentlarga aylantirish.",
@@ -138,7 +138,7 @@ const uz: Record<RoadmapModule, Entry> = {
   },
   agents: {
     summary: "Turli vazifali AI yordamchilar (SOC tahlilchi, tarmoq tahlilchi, hisobot yozuvchi) faqat o‘qiydigan, aniq turdagi vositalar bilan.",
-    will: ["Ruxsat etilgan vositalar ro‘yxati va javob sxemasiga ega agent profillari", "Vositalar Sentinel API’ni foydalanuvchining o‘z huquqlari bilan chaqiradi", "O‘zgartirish so‘rovlari inson tasdiqlaydigan taklifga aylanadi"],
+    will: ["Ruxsat etilgan vositalar ro‘yxati va javob sxemasiga ega agent profillari", "Vositalar Nazar API’ni foydalanuvchining o‘z huquqlari bilan chaqiradi", "O‘zgartirish so‘rovlari inson tasdiqlaydigan taklifga aylanadi"],
     needs: ["Sozlangan AI model (Model Manager)", "Takliflar uchun siyosat mexanizmi"],
     guard: ["Shell, to‘g‘ridan-to‘g‘ri tarmoq yoki kirish ma’lumotlariga ruxsat yo‘q", "Agent o‘z ruxsatlari va siyosatlarini o‘zgartira olmaydi"],
   },
@@ -155,7 +155,7 @@ const ru: Record<RoadmapModule, Entry> = {
     summary: "Храните историю конфигураций устройств и смотрите, что именно изменилось между версиями.",
     will: ["Загрузка или вставка конфигурации для каждого актива", "Сравнение версий бок о бок", "Пароли, ключи и SNMP-сообщества маскируются до сохранения"],
     needs: ["Таблица снимков конфигураций", "Позже: резервное копирование только на чтение по SSH с сохранённой учётной записью и одобренной областью"],
-    guard: ["Sentinel никогда не отправляет конфигурацию на устройство", "Секреты маскируются до сохранения, а не только при показе"],
+    guard: ["Nazar никогда не отправляет конфигурацию на устройство", "Секреты маскируются до сохранения, а не только при показе"],
   },
   siem: {
     summary: "Сопоставляйте события syslog, журнала действий и мониторинга в оповещения и инциденты.",
@@ -195,7 +195,7 @@ const ru: Record<RoadmapModule, Entry> = {
   },
   agents: {
     summary: "Специализированные AI-ассистенты (аналитик SOC, сетевой аналитик, автор отчётов) с типизированными инструментами только для чтения.",
-    will: ["Профили агентов со списком разрешённых инструментов и схемой ответа", "Инструменты вызывают API Sentinel с правами самого пользователя", "Запросы на изменение превращаются в предложения, которые утверждает человек"],
+    will: ["Профили агентов со списком разрешённых инструментов и схемой ответа", "Инструменты вызывают API Nazar с правами самого пользователя", "Запросы на изменение превращаются в предложения, которые утверждает человек"],
     needs: ["Настроенная AI-модель (Управление моделями)", "Механизм политик для предложений"],
     guard: ["Нет доступа к shell, сырой сети и учётным данным", "Агент не может менять свои права и политики"],
   },

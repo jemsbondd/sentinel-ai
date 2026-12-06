@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
-import { LanguageSwitch } from "../chrome";
+import { LanguageSwitch, NazarMark } from "../chrome";
+import { homeCopy, moduleSection, sections, type SectionId } from "../home-copy";
 import type { Locale } from "../messages";
 import { colorScheme, modeCookie, modes, rememberPreference, themeCookie, themes, type Mode, type Theme } from "../preferences";
 import { Submit } from "../submit";
@@ -173,8 +174,8 @@ export function ShellClient(props: ShellProps) {
       <aside className="sidebar" aria-label={t.shell.sidebar}
         onClick={(event) => { if ((event.target as HTMLElement).closest("a")) setDrawer(false); }}>
         <div className="sidebar-head">
-          <Link href={`/${locale}`} className="brand" aria-label="Sentinel AI">
-            <span className="mark" aria-hidden="true"><span>⌁</span></span><span className="brand-name">Sentinel AI</span>
+          <Link href={`/${locale}`} className="brand" aria-label="Nazar">
+            <span className="mark" aria-hidden="true"><NazarMark /></span><span className="brand-name">Nazar</span>
           </Link>
           <button className="icon-btn only-mobile" type="button" onClick={() => setDrawer(false)} aria-label={t.shell.closeMenu}><Icon name="close" /></button>
         </div>
@@ -242,7 +243,10 @@ export function ShellClient(props: ShellProps) {
           </div>
         </header>
         <div className="workspace-body">
-          <main id="main" tabIndex={-1} className={`content mode-${mode}`}>{children}</main>
+          <main id="main" tabIndex={-1} className={`content mode-${mode}`}>
+            <Crumbs locale={locale} pathname={pathname} groups={groups} />
+            {children}
+          </main>
           {copilot && <CopilotPanel locale={locale} onClose={toggleCopilot} />}
         </div>
       </div>
@@ -455,5 +459,25 @@ function CommandPalette({ locale, mode, theme, items, onClose, onMode, onTheme, 
         <p className="palette-foot muted small">{t.palette.footer}</p>
       </div>
     </dialog>
+  );
+}
+
+/** Where am I: Home › column › direction › module. Shown on every inner page, with one click back home. */
+function Crumbs({ locale, pathname, groups }: { locale: Locale; pathname: string; groups: ShellNavGroup[] }) {
+  const h = homeCopy[locale];
+  const segment = pathname.split("/")[2] ?? "";
+  if (!segment) return null;
+  const direct = (Object.keys(sections) as SectionId[]).find((id) => sections[id].path === `/${segment}`);
+  const section = direct ?? moduleSection[segment];
+  const label = groups.flatMap((group) => group.items).find((item) => item.href === `/${locale}/${segment}`)?.label;
+  return (
+    <nav className="crumbs" aria-label={h.home}>
+      <Link href={`/${locale}`} className="crumb-home"><Icon name="home" /> {h.home}</Link>
+      {section && <><span aria-hidden="true">›</span><span>{h.columns[sections[section].column]}</span>
+        <span aria-hidden="true">›</span>
+        {direct ? <span aria-current="page">{h.sections[section].title}</span>
+          : <Link href={`/${locale}${sections[section].path}`}>{h.sections[section].title}</Link>}</>}
+      {!direct && label && <><span aria-hidden="true">›</span><span aria-current="page">{label}</span></>}
+    </nav>
   );
 }

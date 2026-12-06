@@ -1,5 +1,6 @@
+import { homeCopy } from "../home-copy";
 import { inventoryCopy } from "../inventory";
-import { messages, type Locale } from "../messages";
+import type { Locale } from "../messages";
 import { monitoringCopy } from "../monitoring-copy";
 import type { Mode } from "../preferences";
 import { copy } from "../ui-copy";
@@ -8,8 +9,10 @@ import type { NavId } from "./nav";
 /** Navigation labels for one locale and mode; shared by the shell and by pages that link to other modules. */
 export function navLabels(locale: Locale, mode: Mode): Record<NavId, string> {
   const t = copy[locale];
+  const h = homeCopy[locale];
   return {
-    overview: t.nav.overview[mode], alerts: mode === "easy" ? t.nav.problems : messages[locale].alerts,
+    overview: h.home, alerts: h.sections.alerts.title, status: h.sections.status.title, security: h.sections.security.title,
+    operations: h.sections.operations.title, blue: h.sections.blue.title, red: h.sections.red.title,
     monitoring: monitoringCopy[locale].title,
     assets: mode === "easy" ? t.nav.devices : inventoryCopy[locale].title,
     topology: inventoryCopy[locale].topology,

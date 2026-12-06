@@ -43,7 +43,7 @@ Last updated with the Stage 1 QA audit (`qa/full-platform-audit`); defect detail
 | Lab | Security Lab | Planned | `ARCHITECTURE_V4.md` §4 |
 | Metrics | CPU/RAM/storage, interface traffic, services, VPN, firewall | Planned | Shown as "Not collected" |
 | Security | Incidents: lifecycle with transition rules, notes, assignee, MITRE tags, from-alert creation, timeline, KPIs (MTTR) | Tested | `SECURITY_OPERATIONS.md`, `secops-smoke.mjs`, `secops-browser.mjs` |
-| Security | Response playbooks: 6 built-in NIST SP 800-61 checklists, attached to incidents, audited step ticks | Tested | Human checklists only; Sentinel executes nothing |
+| Security | Response playbooks: 6 built-in NIST SP 800-61 checklists, attached to incidents, audited step ticks | Tested | Human checklists only; Nazar executes nothing |
 | Security | Vulnerability register: CVSS-derived severity, CVE/CWE validation, fingerprint dedup, SLA due dates, risk acceptance with expiry | Tested | Manual entry; scanners will write the same schema later |
 | Security | MITRE ATT&CK matrix (14 tactics, 75 curated techniques) with incident and playbook coverage | Tested | Subset, not the full ATT&CK catalogue |
 | Security | Syslog ingestion: separate UDP/TCP receiver, RFC 5424/3164/6587, allowlisted source networks (no cross-org overlap), per-source rate limit, retention and row cap, search | Tested | `SYSLOG.md`; UDP senders can be spoofed, TLS syslog planned |

@@ -26,7 +26,7 @@ from .syslog_api import router as syslog_router
 from .vulnerabilities import router as vulnerabilities_router
 from .storage import connect_postgres, connect_redis
 
-app = FastAPI(title="Sentinel AI", lifespan=lifespan)
+app = FastAPI(title="Nazar", lifespan=lifespan)
 
 # Swagger UI and ReDoc load their assets from a CDN, so they get a relaxed policy; every other
 # response is JSON and may not be framed, sniffed or used to load anything.

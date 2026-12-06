@@ -27,7 +27,7 @@ senders once a minute (stdout, not stored).
   host bits must be zero. At most 100 sources per organization.
 - At write time the insert re-checks that the source still exists, is enabled and covers the sender, so a
   source removed a moment ago cannot receive messages.
-- Multi-tenant limit: mapping by sender address assumes the organizations on one Sentinel do not share
+- Multi-tenant limit: mapping by sender address assumes the organizations on one Nazar do not share
   address space. Two tenants that both use `192.168.1.0/24` cannot both register it; the first one wins and
   the second gets `network_overlaps`. Separate tenants with overlapping private ranges need a per-tenant
   receiver port or a site collector (planned), not a looser rule.

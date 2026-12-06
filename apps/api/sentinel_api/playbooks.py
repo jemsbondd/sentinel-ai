@@ -1,5 +1,5 @@
 """Built-in incident response playbooks: human checklists organised by the NIST SP 800-61 phases.
-Sentinel never executes a step; a person performs it and ticks it off, and every tick is audited."""
+Nazar never executes a step; a person performs it and ticks it off, and every tick is audited."""
 
 PHASES = ("detect", "contain", "eradicate", "recover", "lessons")
 

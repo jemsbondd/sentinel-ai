@@ -1,4 +1,4 @@
-# Sentinel AI design system (UI v2)
+# Nazar design system (UI v2)
 
 Source of truth: `apps/web/app/theme.css` (tokens), `apps/web/app/globals.css` (components), `apps/web/app/viz/` (charts).
 

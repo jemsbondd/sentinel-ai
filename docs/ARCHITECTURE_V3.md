@@ -1,4 +1,4 @@
-# Sentinel AI V3 — modular architecture, integration contract, automation security model
+# Nazar V3 — modular architecture, integration contract, automation security model
 
 Status: **design document**. Nothing below except the existing monolith, collector mock and UI is implemented; see CAPABILITY_MATRIX.md.
 

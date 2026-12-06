@@ -14,7 +14,7 @@ const en = {
     notificationsEmpty: "No open alerts.", notificationsNote: "Shows open monitoring alerts only.", acknowledged: "acknowledged",
     roles: { admin: "Admin", viewer: "Viewer" },
     roleNote: "Your role is enforced by the server and does not change with the experience mode.",
-    account: "Account and display", changePassword: "Change password", language: "Language", signOut: "Sign out", signIn: "Sign in", pending: "Please wait…",
+    account: "Profile", changePassword: "Change password", language: "Language", signOut: "Sign out", signIn: "Sign in", pending: "Please wait…",
   },
   modes: {
     easy: { name: "Easy", short: "Easy", hint: "Plain-language overview for owners and managers" },
@@ -33,7 +33,7 @@ const en = {
     knowledge: "AI Knowledge Center", aiModels: "AI Model Manager", pentest: "Pentest Center", aiShield: "AI Security Shield",
     learning: "Continuous Learning", lab: "Security Lab", agents: "AI Agent Manager", scope: "Scope Manager", systems: "Systems", platform: "Platform administration",
   },
-  navGroups: { operate: "Operate", infrastructure: "Infrastructure", security: "Security", ai: "AI", planned: "Planned modules", admin: "Platform" },
+  navGroups: { monitoring: "Monitoring", practice: "Practical work", operate: "Modules", infrastructure: "Infrastructure", security: "Security", ai: "AI", planned: "Planned modules", admin: "Platform" },
   copilot: {
     title: "AI Copilot", close: "Close AI Copilot", status: "The assistant is not connected yet. No question is sent anywhere and nothing is analysed.",
     providers: "Provider routing", local: "Local model (Ollama)", external: "External AI API", hybrid: "Hybrid routing",
@@ -165,7 +165,7 @@ const en = {
     findings: "AI-generated findings", findingsWhy: "The AI gateway is not connected; no findings are generated.",
   },
   report: {
-    title: "Sentinel AI status report", generated: "Generated (UTC)", synthetic: "This environment is simulated; values do not describe real infrastructure.",
+    title: "Nazar status report", generated: "Generated (UTC)", synthetic: "This environment is simulated; values do not describe real infrastructure.",
     summary: "Summary", score: "Health score", scoreNote: "share of checked devices that responded", devices: "Devices", up: "working", down: "not responding",
     unknown: "not checked", openAlerts: "Open alerts", deviceList: "Devices", alertList: "Alerts", opened: "opened", resolved: "resolved",
     acknowledged: "acknowledged", none: "No alerts.", footer: "Generated from your organization's data at the time of download.",
@@ -187,7 +187,7 @@ const uz: Copy = {
     notificationsEmpty: "Ochiq ogohlantirish yo‘q.", notificationsNote: "Faqat ochiq monitoring ogohlantirishlari ko‘rsatiladi.", acknowledged: "tasdiqlangan",
     roles: { admin: "Administrator", viewer: "Kuzatuvchi" },
     roleNote: "Rolingiz serverda tekshiriladi va tajriba rejimiga bog‘liq emas.",
-    account: "Hisob va ko‘rinish", changePassword: "Parolni almashtirish", language: "Til", signOut: "Chiqish", signIn: "Kirish", pending: "Kutilmoqda…",
+    account: "Profil", changePassword: "Parolni almashtirish", language: "Til", signOut: "Chiqish", signIn: "Kirish", pending: "Kutilmoqda…",
   },
   modes: {
     easy: { name: "Oddiy", short: "Oddiy", hint: "Rahbarlar va egalar uchun sodda ko‘rinish" },
@@ -206,7 +206,7 @@ const uz: Copy = {
     knowledge: "AI bilimlar markazi", aiModels: "AI modellar boshqaruvi", pentest: "Pentest markazi", aiShield: "AI xavfsizlik qalqoni",
     learning: "Uzluksiz o‘rganish", lab: "Xavfsizlik laboratoriyasi", agents: "AI agentlar boshqaruvi", scope: "Ruxsat doirasi", systems: "Tizimlar", platform: "Platforma boshqaruvi",
   },
-  navGroups: { operate: "Boshqaruv", infrastructure: "Infratuzilma", security: "Xavfsizlik", ai: "AI", planned: "Rejalashtirilgan modullar", admin: "Platforma" },
+  navGroups: { monitoring: "Monitoring", practice: "Amaliy ishlar", operate: "Modullar", infrastructure: "Infratuzilma", security: "Xavfsizlik", ai: "AI", planned: "Rejalashtirilgan modullar", admin: "Platforma" },
   copilot: {
     title: "AI Copilot", close: "AI Copilotni yopish", status: "Yordamchi hali ulanmagan. Hech qanday savol yuborilmaydi va hech narsa tahlil qilinmaydi.",
     providers: "Provayder yo‘naltirish", local: "Mahalliy model (Ollama)", external: "Tashqi AI API", hybrid: "Gibrid yo‘naltirish",
@@ -338,7 +338,7 @@ const uz: Copy = {
     findings: "AI topilmalari", findingsWhy: "AI gateway ulanmagan; topilmalar yaratilmaydi.",
   },
   report: {
-    title: "Sentinel AI holat hisoboti", generated: "Yaratildi (UTC)", synthetic: "Bu muhit simulyatsiya qilingan; qiymatlar real infratuzilmani ifodalamaydi.",
+    title: "Nazar holat hisoboti", generated: "Yaratildi (UTC)", synthetic: "Bu muhit simulyatsiya qilingan; qiymatlar real infratuzilmani ifodalamaydi.",
     summary: "Xulosa", score: "Salomatlik balli", scoreNote: "tekshirilgan qurilmalardan javob berganlar ulushi", devices: "Qurilmalar", up: "ishlayapti", down: "javob bermayapti",
     unknown: "tekshirilmagan", openAlerts: "Ochiq ogohlantirishlar", deviceList: "Qurilmalar", alertList: "Ogohlantirishlar", opened: "ochilgan", resolved: "yopilgan",
     acknowledged: "tasdiqlangan", none: "Ogohlantirish yo‘q.", footer: "Yuklab olish paytidagi tashkilotingiz ma’lumotlaridan yaratilgan.",
@@ -358,7 +358,7 @@ const ru: Copy = {
     notificationsEmpty: "Открытых оповещений нет.", notificationsNote: "Показываются только открытые оповещения мониторинга.", acknowledged: "подтверждено",
     roles: { admin: "Администратор", viewer: "Наблюдатель" },
     roleNote: "Роль проверяется на сервере и не зависит от режима работы.",
-    account: "Учётная запись и вид", changePassword: "Сменить пароль", language: "Язык", signOut: "Выйти", signIn: "Войти", pending: "Подождите…",
+    account: "Профиль", changePassword: "Сменить пароль", language: "Язык", signOut: "Выйти", signIn: "Войти", pending: "Подождите…",
   },
   modes: {
     easy: { name: "Простой", short: "Простой", hint: "Понятный обзор для владельцев и руководителей" },
@@ -377,7 +377,7 @@ const ru: Copy = {
     knowledge: "Центр знаний AI", aiModels: "Управление моделями AI", pentest: "Центр пентеста", aiShield: "Защита AI",
     learning: "Непрерывное обучение", lab: "Лаборатория безопасности", agents: "Управление агентами AI", scope: "Область разрешений", systems: "Системы", platform: "Администрирование платформы",
   },
-  navGroups: { operate: "Управление", infrastructure: "Инфраструктура", security: "Безопасность", ai: "AI", planned: "Запланированные модули", admin: "Платформа" },
+  navGroups: { monitoring: "Мониторинг", practice: "Практическая работа", operate: "Модули", infrastructure: "Инфраструктура", security: "Безопасность", ai: "AI", planned: "Запланированные модули", admin: "Платформа" },
   copilot: {
     title: "AI Copilot", close: "Закрыть AI Copilot", status: "Ассистент ещё не подключён. Вопросы никуда не отправляются и ничего не анализируется.",
     providers: "Маршрутизация провайдеров", local: "Локальная модель (Ollama)", external: "Внешний AI API", hybrid: "Гибридная маршрутизация",
@@ -509,7 +509,7 @@ const ru: Copy = {
     findings: "Находки, созданные AI", findingsWhy: "AI-шлюз не подключён; находки не создаются.",
   },
   report: {
-    title: "Отчёт о состоянии Sentinel AI", generated: "Сформирован (UTC)", synthetic: "Эта среда смоделирована; значения не описывают реальную инфраструктуру.",
+    title: "Отчёт о состоянии Nazar", generated: "Сформирован (UTC)", synthetic: "Эта среда смоделирована; значения не описывают реальную инфраструктуру.",
     summary: "Сводка", score: "Оценка здоровья", scoreNote: "доля проверенных устройств, которые ответили", devices: "Устройства", up: "работают", down: "не отвечают",
     unknown: "не проверены", openAlerts: "Открытые оповещения", deviceList: "Устройства", alertList: "Оповещения", opened: "открыто", resolved: "закрыто",
     acknowledged: "подтверждено", none: "Оповещений нет.", footer: "Сформировано из данных вашей организации на момент скачивания.",
