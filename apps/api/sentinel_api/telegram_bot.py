@@ -1179,7 +1179,7 @@ def attack_notices(connection, link: dict) -> list[str]:
     rows = connection.execute(
         """SELECT m.id, s.name, m.message FROM syslog_messages m
            LEFT JOIN syslog_sources s ON s.org_id = m.org_id AND s.id = m.source_id
-           WHERE m.org_id = %s AND m.id > %s AND m.id <= %s AND m.message LIKE ANY(%s)
+           WHERE m.org_id = %s AND m.id > %s AND m.id <= %s AND m.message ILIKE ANY(%s)
            ORDER BY m.id LIMIT 500""",
         (link["org_id"], cursor, newest, list(attacks.LIKE)),
     ).fetchall()

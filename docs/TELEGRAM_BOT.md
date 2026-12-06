@@ -69,8 +69,12 @@ device's own name.
 | Sophos Firewall | `log_type="IDP"` and Advanced Threat Protection | — |
 | Suricata / Snort (pfSense, OPNsense, Security Onion …) | fast.log alerts and EVE JSON `event_type=alert` | — |
 | Any CEF sender (Check Point, Trend Micro, Barracuda, Fortinet/Sophos in CEF mode …) | events whose category or name says IPS/IDS/attack/threat/flood/scan/malware, or severity ≥ 7 | — |
+| **Any other device** (MikroTik, Huawei, Kerio, UserGate, …) | best effort: key=value or "Key: value" pairs in any spelling (SrcIp, src_ip, source_ip …) or `ip:port->ip:port` text, **only** when the line contains attack words (attack, intrusion, flood, DDoS, scan, threat, exploit, malware, virus, botnet, brute, IPS/IDS, anomaly). The title is the generic "🚨 FIREWALL HUJUM OGOHLANTIRISHI". | — |
 
-Ordinary traffic logs ("accept", "allow", "deny" by policy) never become alerts. A new vendor is one parser
+Ordinary traffic logs ("accept", "allow", "deny" by policy) never become alerts. A line from one of the known
+vendors that its own parser did not call an attack is never second-guessed by the generic fallback. MikroTik
+has no IPS of its own: add a log prefix such as `PORTSCAN`, `DDOS` or `BRUTEFORCE` to the firewall rules that
+catch attacks, and those lines become alerts. A new vendor is one parser
 function in `sentinel_api/attacks.py` plus a test.
 
 Each alert has the same blocks for every vendor: time, type, level, attacker IP / country / ports, target,

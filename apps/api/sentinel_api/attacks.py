@@ -44,6 +44,21 @@ LIKE = (
     '%"event_type":"alert"%',
     '%"event_type": "alert"%',
     "%CEF:%",
+    # Unknown vendors (MikroTik, Kerio, Huawei, UserGate, ...): attack words anywhere in the line.
+    "%attack%",
+    "%intrusion%",
+    "%flood%",
+    "%ddos%",
+    "%scan%",
+    "%threat%",
+    "%exploit%",
+    "%malware%",
+    "%virus%",
+    "%botnet%",
+    "%brute%",
+    "%ips/%",
+    "%ids/%",
+    "%anomal%",
 )
 KV = re.compile(r'([A-Za-z_][A-Za-z0-9_]*)=("(?:[^"\\]|\\.)*"|[^\s"]+)')
 REPEATS = re.compile(r"repeats (\d+) times")
@@ -378,7 +393,147 @@ def cef(message: str) -> dict | None:
     )
 
 
-PARSERS = (fortigate, palo_alto, cisco, sophos, suricata, cef)
+# ---------- any other vendor ----------
+
+GENERIC_WORDS = re.compile(
+    r"attack|intrusion|flood|ddos|\bdos\b|port ?scan|scan(?:ning|ner)?\b|threat|exploit|malware|virus|botnet|"
+    r"brute|\bips\b|\bids\b|anomal",
+    re.I,
+)
+# A line a known vendor's parser owns but did not call an attack is not an attack: no second guess.
+KNOWN = re.compile(
+    r"devname=|logid=|CEF:|,(TRAFFIC|THREAT|SYSTEM|CONFIG),|%(ASA|FTD)-|log_type=|\"event_type\""
+)
+GENERIC_KV = re.compile(
+    # key=value, or "Key: value" when that value is not itself the start of a key=value pair.
+    r"([A-Za-z][A-Za-z0-9_.-]*)(?:\s*=\s*|:\s+)(\"[^\"]*\"|'[^']*'|[^\s,;()\"'=]+)(?![\w.-]*\s*=)"
+)
+# Huawei-style "(Key=value with spaces, Key=value)": a value runs to the next ", Key=" or the closing bracket.
+LISTED_KV = re.compile(
+    r"([A-Za-z][A-Za-z0-9_]*)=([^,()=]+?)\s*(?=,\s*[A-Za-z][A-Za-z0-9_]*=|\)|$)"
+)
+ARROW = re.compile(
+    r"(?P<src>\d{1,3}(?:\.\d{1,3}){3})(?::(?P<sport>\d+))?\s*->\s*(?P<dst>\d{1,3}(?:\.\d{1,3}){3})(?::(?P<dport>\d+))?"
+)
+ALIASES = {
+    "src_ip": (
+        "srcip",
+        "src",
+        "sourceip",
+        "sourceaddress",
+        "srcaddr",
+        "clientip",
+        "attackerip",
+        "ipsrc",
+        "fromip",
+    ),
+    "dst_ip": (
+        "dstip",
+        "dst",
+        "destip",
+        "destinationip",
+        "destinationaddress",
+        "dstaddr",
+        "targetip",
+        "ipdst",
+        "toip",
+    ),
+    "src_port": ("srcport", "sport", "sourceport", "spt"),
+    "dst_port": ("dstport", "dport", "destport", "destinationport", "dpt"),
+    "attack": (
+        "attack",
+        "attackname",
+        "threatname",
+        "threat",
+        "signature",
+        "signaturename",
+        "signame",
+        "rulename",
+        "eventname",
+        "name",
+        "event",
+    ),
+    "severity": ("severity", "level", "priority", "risklevel", "risk"),
+    "action": ("action", "act", "result"),
+    "proto": ("proto", "protocol"),
+    "country": ("srccountry", "sourcecountry", "country"),
+    "message": ("msg", "message", "description", "detail"),
+    "time": ("time", "datetime", "timestamp", "date"),
+    "device": ("devname", "devicename", "device", "hostname", "host"),
+}
+
+
+def generic(message: str) -> dict | None:
+    """Best effort for devices without a dedicated parser: key=value / key: value pairs in any spelling, or
+    'a.b.c.d:port->e.f.g.h:port' text (MikroTik-style). Only lines with attack words count."""
+    if KNOWN.search(message):
+        return None
+    pairs: dict[str, str] = {}
+    for key, value in LISTED_KV.findall(message) + GENERIC_KV.findall(message):
+        pairs.setdefault(
+            re.sub(r"[^a-z0-9]", "", key.lower()), value.strip().strip("\"'")[:500]
+        )
+
+    def pick(name):
+        return next((pairs[k] for k in ALIASES[name] if pairs.get(k)), None)
+
+    src, dst = pick("src_ip"), pick("dst_ip")
+    sport, dport = pick("src_port"), pick("dst_port")
+    if not (src and ip_ok(src)) and (arrow := ARROW.search(message)):
+        src, dst, sport, dport = (
+            arrow["src"],
+            arrow["dst"],
+            arrow["sport"],
+            arrow["dport"],
+        )
+    if not src or not ip_ok(src):
+        return None
+    words = " ".join(v for k, v in pairs.items()) + " " + GENERIC_KV.sub(" ", message)
+    found = GENERIC_WORDS.search(words)
+    if not found:
+        return None
+    # A named attack field, else the word that made it an attack (e.g. a MikroTik log prefix "PORTSCAN").
+    name = pick("attack") or next(
+        (
+            token
+            for token in re.findall(r"[\w-]+", words)
+            if GENERIC_WORDS.search(token)
+        ),
+        found.group(0),
+    )
+    sev = pick("severity")
+    return event(
+        "Firewall",
+        time=pick("time"),
+        device=pick("device"),
+        kind="attack",
+        severity=level(
+            sev,
+            "high"
+            if re.search(r"ddos|flood|exploit|botnet|malware", words, re.I)
+            else "medium",
+        ),
+        src_ip=src,
+        dst_ip=dst if dst and ip_ok(dst) else None,
+        src_port=number(sport),
+        dst_port=number(dport),
+        src_country=pick("country"),
+        attack=name,
+        proto=proto_number(pick("proto")),
+        action=pick("action"),
+        message=pick("message") or "",
+    )
+
+
+def ip_ok(value: str) -> bool:
+    try:
+        ip_address(value)
+    except ValueError:
+        return False
+    return True
+
+
+PARSERS = (fortigate, palo_alto, cisco, sophos, suricata, cef, generic)
 
 
 def attack(message: str) -> dict | None:

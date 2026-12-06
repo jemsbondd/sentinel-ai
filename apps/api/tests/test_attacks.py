@@ -49,7 +49,7 @@ class ParseTests(unittest.TestCase):
         ):
             e = attacks.attack(line)
             self.assertTrue(
-                e is None or e["link"].startswith("https://www.fortiguard.com/search"),
+                e is None or not (e["link"] or "").startswith("javascript"),
                 line,
             )
 
@@ -343,6 +343,60 @@ class VendorTests(unittest.TestCase):
             "🌊 FORTIGATE ATTACK ALERT",
             telegram_bot.render_attack(flood, "en", "x", None, "off", "HQ"),
         )
+
+
+class GenericTests(unittest.TestCase):
+    """Devices without a dedicated parser still produce a plain 'FIREWALL' alert when the line is an attack."""
+
+    def test_mikrotik_prefix(self):
+        e = attacks.attack(
+            "<134>firewall,info PORTSCAN input: in:ether1 out:(unknown 0), src-mac 00:11:22:33:44:55, "
+            "proto TCP (SYN), 45.9.20.1:51234->10.0.0.1:22, len 60"
+        )
+        self.assertEqual(
+            (e["vendor"], e["src_ip"], e["src_port"], e["dst_port"]),
+            ("Firewall", "45.9.20.1", 51234, 22),
+        )
+        self.assertEqual(e["attack"], "PORTSCAN")
+
+    def test_huawei_style_pairs(self):
+        e = attacks.attack(
+            "%%01IPS/4/DETECT(l):An intrusion was detected. (SrcIp=91.240.118.5, DstIp=10.0.0.5, SrcPort=4444, "
+            "DstPort=445, Protocol=TCP, ThreatName=SMB Remote Code Execution, Severity=high, Action=Block)"
+        )
+        self.assertEqual(
+            (e["vendor"], e["severity"], e["proto"], e["action"]),
+            ("Firewall", "high", 6, "Block"),
+        )
+        self.assertEqual(
+            (e["src_ip"], e["dst_ip"], e["dst_port"]), ("91.240.118.5", "10.0.0.5", 445)
+        )
+
+    def test_ddos_words_default_high(self):
+        e = attacks.attack(
+            'UserGate: event="DDoS attack detected" src_ip="5.188.10.1" dst_ip="10.0.0.2" dst_port=80'
+        )
+        self.assertEqual((e["severity"], e["attack"]), ("high", "DDoS attack detected"))
+
+    def test_not_attacks(self):
+        for line in (
+            "sshd[1]: Accepted password for admin from 192.168.1.5 port 5000",
+            "src=1.2.3.4 dst=10.0.0.1 action=allow",
+            'devname="FGT" type="traffic" subtype="forward" srcip=1.2.3.4 threattype="none"',
+            "CEF:0|Acme|FW|1|100|Allowed traffic|2|act=Allow src=1.2.3.4 dst=10.0.0.1",
+            "attack detected but no address",
+        ):
+            self.assertIsNone(attacks.attack(line), line)
+
+    def test_generic_title(self):
+        e = attacks.attack(
+            'UserGate: event="DDoS attack detected" src_ip="5.188.10.1" dst_ip="10.0.0.2"'
+        )
+        text = telegram_bot.render_attack(
+            e, "uz", "Firewall", None, "off", source="Bosh ofis"
+        )
+        self.assertIn("🌊 FIREWALL HUJUM OGOHLANTIRISHI", text)
+        self.assertIn("🧱 Qurilma: Bosh ofis", text)
 
 
 if __name__ == "__main__":
