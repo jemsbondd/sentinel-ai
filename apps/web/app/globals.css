@@ -826,3 +826,8 @@ html[data-theme="cyberpunk"] .create-panel > summary:hover { background: linear-
 .module-link.kind-planned { opacity: .75; }
 .planned-panel ul { margin: .25rem 0 0; padding-left: 1.1rem; display: grid; gap: .3rem; }
 .banner.stale { border-left-color: var(--c-medium, #f5c400); }
+
+/* ---------- Telegram link page ---------- */
+.telegram-page .steps { margin: .5rem 0 1rem; padding-left: 1.2rem; display: grid; gap: .3rem; }
+.telegram-code { display: grid; gap: .6rem; justify-items: start; }
+.telegram-code a.btn { display: inline-block; text-decoration: none; }
