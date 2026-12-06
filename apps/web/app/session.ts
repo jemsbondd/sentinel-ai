@@ -3,7 +3,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Locale } from "./messages";
 import { trustedAuthOrigin } from "./origin";
-import { isMode, modeCookie, preferenceMaxAge } from "./preferences";
+import { isMode, isTheme, modeCookie, preferenceMaxAge, themeCookie, type Mode, type Theme } from "./preferences";
 
 const cookieName = "sentinel_session";
 
@@ -60,6 +60,19 @@ export const currentSession = cache(async (): Promise<SessionAccount | null> => 
   return response.json();
 });
 
+/** PUT /preferences with a token that is not in the cookie yet (used during sign-in). Best effort. */
+async function savePreferencesWith(token: string, change: { mode?: Mode; theme?: Theme }) {
+  const api = process.env.SENTINEL_API_URL ?? "http://127.0.0.1:8000";
+  await fetch(api + "/preferences", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...authorization(token) },
+    body: JSON.stringify(change),
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(5000),
+  }).catch(() => null);
+}
+
 export async function signIn(locale: Locale, form: FormData) {
   "use server";
   const origin = await requestOrigin();
@@ -82,11 +95,21 @@ export async function signIn(locale: Locale, form: FormData) {
     redirect(`/${locale}/sign-in?error=${error}`);
   }
 
-  const { access_token, expires_in, mode, password_change_required } = await response.json();
+  const { access_token, expires_in, mode, mode_saved, theme, password_change_required } = await response.json();
   const store = await cookies();
-  // The experience mode assigned with the credentials opens at sign-in, unless this browser already chose one.
-  if (isMode(mode) && !store.get(modeCookie)?.value) {
-    store.set(modeCookie, mode, { sameSite: "lax", secure: origin.protocol === "https:", path: "/", maxAge: preferenceMaxAge });
+  // The account is the source of truth: what it has saved replaces whatever this browser cached. Where the
+  // account has nothing saved yet but this browser does (a choice made before preferences moved to the
+  // server, or a save that failed), the browser's choice is kept and uploaded once.
+  const preference = { sameSite: "lax" as const, secure: origin.protocol === "https:", path: "/", maxAge: preferenceMaxAge };
+  const cachedMode = store.get(modeCookie)?.value;
+  const cachedTheme = store.get(themeCookie)?.value;
+  const upload: { mode?: Mode; theme?: Theme } = {};
+  if (!mode_saved && isMode(cachedMode) && cachedMode !== mode) upload.mode = cachedMode;
+  else if (isMode(mode)) store.set(modeCookie, mode, preference);
+  if (isTheme(theme)) store.set(themeCookie, theme, preference);
+  else if (isTheme(cachedTheme)) upload.theme = cachedTheme;
+  if (!password_change_required && (upload.mode || upload.theme)) {
+    await savePreferencesWith(access_token, upload);
   }
   store.set(cookieName, access_token, {
     httpOnly: true,
@@ -143,7 +166,8 @@ export async function signOut(locale: Locale) {
     }
   }
   store.delete(cookieName);
-  // The next person to sign in on this browser gets the mode assigned to their own account.
+  // The next person to sign in on this browser gets their own account's mode and theme.
   store.delete(modeCookie);
+  store.delete(themeCookie);
   redirect(`/${locale}`);
 }

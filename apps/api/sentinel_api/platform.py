@@ -329,6 +329,11 @@ def update_account(account_id: UUID, payload: AccountPatch, user: Operator):
                     "UPDATE local_accounts SET experience_mode = %s WHERE id = %s",
                     (payload.mode, account_id),
                 )
+                # The operator's assignment is the newer decision: drop the person's own override.
+                connection.execute(
+                    "UPDATE user_preferences SET mode = NULL WHERE account_id = %s",
+                    (account_id,),
+                )
                 changes["mode"] = payload.mode
             if payload.disabled is not None:
                 connection.execute(
