@@ -841,3 +841,15 @@ html[data-theme="cyberpunk"] .create-panel > summary:hover { background: linear-
 .server-state.state-healthy { color: var(--c-healthy, #2ee6a6); }
 .server-state.state-warning { color: var(--c-medium, #f5c400); }
 .server-state.state-critical, .server-state.state-down { color: var(--c-critical, #ff3366); }
+
+/* ---------- web checks ---------- */
+.finding-list { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .5rem; }
+.finding { padding: .6rem .8rem; }
+.finding summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.finding-body { display: grid; grid-template-columns: minmax(6rem, max-content) minmax(0, 1fr); gap: .35rem .8rem; margin: .6rem 0 0; font-size: .85rem; }
+.finding-body dt { color: var(--text-2); }
+.finding-body dd { margin: 0; overflow-wrap: anywhere; }
+.finding-body .refs { display: grid; gap: .2rem; }
+.webscan-page .module-link form { margin: 0; }
+@media (max-width: 40rem) { .finding-body { grid-template-columns: minmax(0, 1fr); } }
+.chip.sev-info { color: var(--text-2); border-color: var(--border-strong); }
