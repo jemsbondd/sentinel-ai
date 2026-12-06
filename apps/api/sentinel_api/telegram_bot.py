@@ -914,10 +914,40 @@ def parse(text: str) -> tuple[str, str]:
     """'/link@NazarBot abc' → ('link', 'abc'). Plain text that looks like a code counts as /link."""
     text = (text or "").strip()
     if not text.startswith("/"):
-        return ("link", text) if normalize_code(text) else ("", text)
+        if normalize_code(text):
+            return ("link", text)
+        word = text.lower().strip(" .!?")
+        return (WORDS[word], "") if word in WORDS else ("", text)
     head, _, rest = text.partition(" ")
     return head[1:].split("@", 1)[0].lower(), rest.strip()
 
+
+# Plain words (no slash) in the three languages, as people actually type them.
+WORDS = {
+    **{w: "status" for w in ("holat", "status", "состояние", "статус", "holati")},
+    **{
+        w: "alerts"
+        for w in (
+            "ogohlantirishlar",
+            "ogohlantirish",
+            "alerts",
+            "оповещения",
+            "алерты",
+            "тревоги",
+        )
+    },
+    **{w: "incidents" for w in ("hodisalar", "insidentlar", "incidents", "инциденты")},
+    **{w: "vulns" for w in ("zaifliklar", "vulns", "vulnerabilities", "уязвимости")},
+    **{w: "settings" for w in ("sozlamalar", "settings", "настройки")},
+    **{
+        w: "language"
+        for w in ("til", "language", "язык", "tilni o‘zgartirish", "tilni o'zgartirish")
+    },
+    **{
+        w: "menu"
+        for w in ("menu", "menyu", "меню", "yordam", "help", "помощь", "start", "старт")
+    },
+}
 
 COMMANDS = {
     "status": "status",
@@ -1127,6 +1157,14 @@ class Bot:
             if redeemed
             else None
         )
+        if not link and (already := linked_chat(connection, chat_id)):
+            # The code was already used to link this very chat: say so instead of "wrong code".
+            self.send(
+                chat_id,
+                T[already["locale"]]["linked"].format(user=esc(already["username"])),
+                menu(already["locale"]),
+            )
+            return
         if not link:
             self.send(chat_id, T[locale]["bad_code"])
             return

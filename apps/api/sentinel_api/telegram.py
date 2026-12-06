@@ -58,9 +58,15 @@ def new_code() -> str:
     return "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
 
 
+CYRILLIC_LOOKALIKES = str.maketrans("АВЕКМНРСТХУЗ", "ABEKMHPCTXY3")
+
+
 def normalize_code(text: str) -> str | None:
     """Accept what a person types: case and spaces/dashes do not matter. Anything else is not a code."""
-    code = "".join(ch for ch in text.upper() if ch not in " -")
+    # A Russian keyboard layout gives Cyrillic look-alikes (А, В, Е, К, М, Н, Р, С, Т, Х, У): read them as Latin.
+    code = "".join(
+        ch for ch in text.upper().translate(CYRILLIC_LOOKALIKES) if ch not in " -"
+    )
     if len(code) != CODE_LENGTH or any(ch not in CODE_ALPHABET for ch in code):
         return None
     return code

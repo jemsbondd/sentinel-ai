@@ -531,6 +531,44 @@ class LanguageTests(unittest.TestCase):
         self.assertIn("language", [c["command"] for c in calls[0]["commands"]])
 
 
+class FriendlyInputTests(unittest.TestCase):
+    def test_words_without_slash(self):
+        self.assertEqual(bot.parse("Holat"), ("status", ""))
+        self.assertEqual(bot.parse("состояние"), ("status", ""))
+        self.assertEqual(bot.parse("til"), ("language", ""))
+        self.assertEqual(bot.parse("Настройки!"), ("settings", ""))
+        self.assertEqual(bot.parse("salom"), ("", "salom"))
+
+    def test_cyrillic_lookalikes_in_code(self):
+        from sentinel_api.telegram import normalize_code
+
+        self.assertEqual(normalize_code("ХЈ".replace("Ј", "J") + "FY7QB2"), "XJFY7QB2")
+        self.assertEqual(normalize_code("АВС-DEF 23"), "ABCDEF23")
+
+    def test_reusing_a_code_on_a_linked_chat_is_not_an_error(self):
+        api = FakeApi()
+        b = bot.Bot(api)
+        link = {"chat_id": 5, "locale": "en", "username": "owner"}
+        with (
+            mock.patch.object(bot, "counted", return_value=True),
+            mock.patch.object(bot, "remembered_language", return_value=None),
+            mock.patch.object(bot, "connect_postgres"),
+            mock.patch.object(bot, "linked_chat", return_value=link),
+            mock.patch.object(bot, "redeem_code", return_value=None),
+        ):
+            b.handle(
+                {
+                    "message": {
+                        "chat": {"id": 5, "type": "private"},
+                        "from": {},
+                        "text": "XJFY7QB2",
+                    }
+                }
+            )
+        texts = [p["text"] for m, p in api.sent if m == "sendMessage"]
+        self.assertEqual(texts, [bot.T["en"]["linked"].format(user="owner")])
+
+
 if __name__ == "__main__":
     unittest.main()
 
