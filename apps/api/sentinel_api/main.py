@@ -19,6 +19,8 @@ from .monitoring import router as monitoring_router
 from .monitoring_worker import lifespan
 from .incidents import reference_router as incident_reference_router
 from .incidents import router as incidents_router
+from .platform import router as platform_router
+from .platform import systems_router
 from .scope import router as scope_router
 from .syslog_api import router as syslog_router
 from .vulnerabilities import router as vulnerabilities_router
@@ -57,6 +59,8 @@ app.include_router(incidents_router)
 app.include_router(incident_reference_router)
 app.include_router(vulnerabilities_router)
 app.include_router(syslog_router)
+app.include_router(platform_router)
+app.include_router(systems_router)
 
 
 @app.exception_handler(RequestValidationError)
@@ -72,7 +76,17 @@ async def validation_error(request: Request, error: RequestValidationError):
             headers={"Cache-Control": "no-store"},
         )
     if request.url.path.startswith(
-        ("/knowledge", "/ai", "/scope", "/incidents", "/vulnerabilities", "/syslog")
+        (
+            "/knowledge",
+            "/ai",
+            "/scope",
+            "/incidents",
+            "/vulnerabilities",
+            "/syslog",
+            "/platform",
+            "/systems",
+            "/auth/password",
+        )
     ):
         # Never echo questions or document metadata back in validation errors.
         return JSONResponse(

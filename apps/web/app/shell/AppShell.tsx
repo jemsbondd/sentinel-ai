@@ -8,7 +8,7 @@ import { currentSession, signOut } from "../session";
 import { copy } from "../ui-copy";
 import { roadmapModules } from "../modules-copy";
 import { navLabels } from "./labels";
-import { navigation, type NavId } from "./nav";
+import { navigation, operatorOnly, type NavId } from "./nav";
 import { ShellClient, type ShellNavGroup } from "./ShellClient";
 
 /** Server half of the application shell: resolves identity, preferences and live status, then hands plain data to the client shell. */
@@ -20,7 +20,8 @@ export async function AppShell({ locale, children }: { locale: Locale; children:
   const [account, health, access, alerts] = await Promise.all([currentSession(), platformHealth(), loadAccess(), loadAlerts()]);
 
   const labels = navLabels(locale, mode);
-  const groups: ShellNavGroup[] = navigation[mode].map((group) => ({
+  const operator = Boolean(account && "platform_operator" in account && account.platform_operator);
+  const groups: ShellNavGroup[] = navigation[mode].filter((group) => operator || !operatorOnly.includes(group.id)).map((group) => ({
     id: group.id,
     label: t.navGroups[group.id],
     items: group.items.map((item) => ({

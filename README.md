@@ -39,6 +39,8 @@ docker compose --env-file .env -f infra/docker/compose.yaml exec api python -m s
 
 Hisobga tajriba rejimini ham biriktirish mumkin: `--mode easy`, `--mode professional` (standart) yoki `--mode expert`. Foydalanuvchi tizimga kirganda shu rejim ochiladi. Keyinroq o‘zgartirish uchun: `python -m sentinel_api.accounts set-mode demo-user expert`. Rejim faqat ko‘rinish darajasi; nima qilish mumkinligini serverdagi rol (admin yoki viewer) belgilaydi.
 
+Tashkilot va hisoblarni webdan boshqarish uchun platforma operatori kerak: `python -m sentinel_api.accounts grant-operator <nom>`. Batafsil: [docs/PLATFORM_ADMIN.md](docs/PLATFORM_ADMIN.md).
+
 So‘rov chiqqanda kamida 12 belgili sinov parolini kiriting. Dashboard tepasidagi **Kirish** tugmasidan foydalaning. API mijozlari uchun `POST /auth/login` bearer token beradi, `GET /auth/me` joriy hisobni qaytaradi va `POST /auth/logout` sessiyani bekor qiladi.
 
 Parol PostgreSQL’da tasodifiy salt bilan scrypt xeshi sifatida saqlanadi. Redis sessiya tokenining SHA-256 xeshini 8 soat saqlaydi va foydalanuvchi nomi va butun stek bo‘yicha kirish urinishlarini cheklaydi. API bir vaqtda ko‘pi bilan to‘rtta parol xeshini hisoblaydi. Brauzer sessiya tokenini HttpOnly, SameSite=Lax cookie orqali uzatadi. HTTPS orqali cookie avtomatik Secure bo‘ladi. HTTP orqali kirish faqat loopback manzillarida ishlaydi. HTTPS ortida reverse proxy ishlatilsa, brauzer yuborgan Host saqlanishi kerak. `SESSION_COOKIE_SECURE=true` HTTP orqali kirishni loopbackda ham o‘chiradi.

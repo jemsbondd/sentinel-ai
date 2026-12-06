@@ -769,3 +769,12 @@ html[data-theme="cyberpunk"] .create-panel > summary:hover { background: linear-
 .account-menu .segmented button { flex: 1; }
 .kpi-value { max-width: 100%; overflow-wrap: anywhere; }
 .kpi-word { font-size: 1rem; hyphens: auto; }
+.menu-link { display: block; padding: .45rem 0; border-top: 1px solid var(--border); }
+.otp { font-family: var(--mono, ui-monospace, monospace); font-size: 1.25rem; letter-spacing: .08em; padding: .5rem .75rem;
+  border: 1px dashed var(--border-strong); border-radius: var(--radius); user-select: all; display: inline-block; }
+.inline-form { display: inline-flex; flex-wrap: wrap; gap: .35rem; align-items: center; margin: 0; }
+.inline-form select { min-width: 0; }
+.narrow-page { max-width: 40rem; }
+.password-form { display: grid; gap: .75rem; max-width: 28rem; }
+.otp-panel { margin-top: .75rem; border-left: 3px solid var(--accent, #0ff); }
+.reset-otp .otp-panel { max-width: 22rem; }
