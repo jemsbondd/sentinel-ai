@@ -161,3 +161,30 @@ test("vulnerability register: CVSS severity, SLA, deduplication, risk acceptance
   const log = (await call("/activity?category=vulns&limit=50", admin)).json.events;
   assert.ok(log.some((e) => e.action === "vulnerability.created" && e.level === "security"));
 });
+
+test("security dashboard summary: posture follows the register, tenant isolation", { skip: !password }, async () => {
+  const admin = await login("smoke-user"), viewer = await login("smoke-viewer"), outsider = await login("smoke-user-other");
+  assert.equal((await call("/dashboard/security", "")).status, 401);
+  const before = (await call("/dashboard/security", viewer)).json;
+  const theirs = (await call("/dashboard/security", outsider)).json;
+  for (const summary of [before, theirs]) {
+    const { score, grade, factors } = summary.posture;
+    assert.equal(score, Math.max(0, 100 - factors.reduce((sum, f) => sum + f.penalty, 0)));
+    assert.equal(grade, score >= 85 ? "good" : score >= 60 ? "fair" : "poor");
+    assert.ok(Array.isArray(summary.events.by_hour) && Array.isArray(summary.risk_matrix));
+  }
+  const factor = (summary, key) => summary.posture.factors.find((f) => f.key === key);
+
+  const asset = await call("/assets", admin, { method: "POST", body: { name: `Risk ${Date.now().toString(36)}`, address: `10.250.${Math.floor(Math.random() * 250)}.9`, kind: "server" } });
+  assert.equal(asset.status, 201);
+  const vuln = await call("/vulnerabilities", admin, { method: "POST", body: {
+    title: `Dashboard critical ${Date.now().toString(36)}`, severity: "critical", cvss: "9.1", asset_id: asset.json.id } });
+  assert.equal(vuln.status, 201);
+  const after = (await call("/dashboard/security", viewer)).json;
+  assert.equal(factor(after, "critical_vulns").count, factor(before, "critical_vulns").count + 1);
+  assert.deepEqual(after.risk_matrix.find((row) => row.asset_id === asset.json.id)?.critical, 1);
+  assert.equal(factor((await call("/dashboard/security", outsider)).json, "critical_vulns").count, factor(theirs, "critical_vulns").count,
+    "another organization's register does not move this score");
+
+  assert.equal((await call(`/assets/${asset.json.id}`, admin, { method: "DELETE" })).status, 204);
+});

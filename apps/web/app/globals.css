@@ -898,3 +898,10 @@ html[data-theme="cyberpunk"] .create-panel > summary:hover { background: linear-
 .collector-check input:disabled + * { opacity: .6; }
 .collector-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: .6rem; }
 .collectors-page .otp { overflow-wrap: anywhere; white-space: pre-wrap; }
+
+/* Risk matrix: a count is coloured by its severity, zero stays muted. */
+.risk-matrix td.risk-critical { color: var(--c-critical); font-weight: 700; }
+.risk-matrix td.risk-high { color: var(--c-high); font-weight: 700; }
+.risk-matrix td.risk-medium { color: var(--c-medium); }
+.risk-matrix td.risk-low { color: var(--c-info); }
+.risk-matrix .chip { margin-left: .4rem; font-size: .6rem; }
