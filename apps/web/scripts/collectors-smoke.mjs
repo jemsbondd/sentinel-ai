@@ -128,4 +128,9 @@ test("collectors: enrollment, scope-bound targets, results, alerts, revocation a
   assert.deepEqual(actions, ["created", "targets", "enrolled", "refused", "refused", "revoked"]);
   const log = (await call("/activity?category=collector&limit=50", viewer)).json.events.map((e) => e.action);
   for (const action of ["collector.created", "collector.enrolled", "collector.revoked"]) assert.ok(log.includes(action), action);
+
+  // Leave lab-one's inventory as it was for the suites that run after this one.
+  for (const asset of [inside, second, excluded, outside]) {
+    assert.equal((await call(`/assets/${asset}`, admin, { method: "DELETE" })).status, 204);
+  }
 });
