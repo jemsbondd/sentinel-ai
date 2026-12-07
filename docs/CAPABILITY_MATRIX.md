@@ -22,7 +22,8 @@ Last updated with the Stage 1 QA audit (`qa/full-platform-audit`); defect detail
 | Topology | LLDP/CDP verified links, VLAN, React Flow workspace | Planned | Release 2 |
 | Monitoring | Scheduled checks, alert lifecycle, dedup, ack, audit events | Tested / Simulated | Mock ICMP results |
 | Collector | ICMP / SNMPv3 | Simulated | No network traffic, fixture addresses only |
-| Collector | Real ICMP/SNMPv3, enrollment, revocation | Planned | Release 1/2 |
+| Collector | Real ICMP agent: outbound-only, one-time enrollment, revocation, scope-bound targets, alerts | Tested | `COLLECTOR_AGENT.md`; smoke test in CI, live pings checked locally |
+| Collector | Real SNMPv3 polling | Planned | Release 1, item 3 |
 | UI | 3 experience modes, 8 themes, shell, palette, notifications | Tested | |
 | UI | Easy / Professional / Expert dashboards on real API data | Tested | Labelled Synthetic while backend data is synthetic |
 | UI | uz / en | Tested | Parity test; ru architecture ready, no translations |

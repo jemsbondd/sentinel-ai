@@ -12,6 +12,8 @@ from .activity_api import router as activity_router
 from .ai import router as ai_router
 from .auth import router
 from .collector_api import router as collector_router
+from .collectors import agent_router as collector_agent_router
+from .collectors import router as collectors_router
 from .inventory import router as inventory_router
 from .knowledge import router as knowledge_router
 from .knowledge import upload_router as knowledge_upload_router
@@ -57,6 +59,8 @@ app.include_router(router)
 app.include_router(inventory_router)
 app.include_router(monitoring_router)
 app.include_router(collector_router)
+app.include_router(collectors_router)
+app.include_router(collector_agent_router)
 app.include_router(ai_router)
 app.include_router(knowledge_router)
 app.include_router(knowledge_upload_router)
@@ -105,6 +109,8 @@ async def validation_error(request: Request, error: RequestValidationError):
             "/agent",
             "/intel",
             "/preferences",
+            "/collectors",
+            "/collector-agent",
         )
     ):
         # Never echo questions or document metadata back in validation errors.

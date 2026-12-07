@@ -32,7 +32,8 @@ async function login(username) {
 }
 
 // Logout is idempotent: revoking an unknown token is a no-op (204), not an access grant.
-const PUBLIC = new Set(["/health", "/health/ready", "/auth/login", "/auth/logout"]);
+// Collector enrollment carries its one-time token in the body (collectors-smoke.mjs covers refusals).
+const PUBLIC = new Set(["/health", "/health/ready", "/auth/login", "/auth/logout", "/collector-agent/enroll"]);
 
 test("every non-public API route rejects anonymous and forged tokens", { skip }, async () => {
   const spec = (await call("/openapi.json", "")).json;

@@ -31,7 +31,7 @@ const en = {
     siem: "SIEM events", incidents: "Incidents", hunting: "Threat hunting", mitre: "MITRE ATT&CK", logs: "Activity log",
     vulns: "Vulnerabilities", playbooks: "Response playbooks", dashboards: "Custom dashboards", syslog: "Syslog", configs: "Configuration history",
     knowledge: "AI Knowledge Center", aiModels: "AI Model Manager", pentest: "Pentest Center", aiShield: "AI Security Shield",
-    learning: "Continuous Learning", lab: "Security Lab", agents: "AI Agent Manager", scope: "Scope Manager", webscan: "Web checks", integrations: "Integrations", systems: "Systems", platform: "Platform administration",
+    learning: "Continuous Learning", lab: "Security Lab", agents: "AI Agent Manager", scope: "Scope Manager", webscan: "Web checks", integrations: "Integrations", systems: "Systems", platform: "Platform administration", collectors: "Collectors",
   },
   navGroups: { monitoring: "Monitoring", practice: "Practical work", operate: "Modules", infrastructure: "Infrastructure", security: "Security", ai: "AI", planned: "Planned modules", admin: "Platform" },
   copilot: {
@@ -204,7 +204,7 @@ const uz: Copy = {
     siem: "SIEM hodisalari", incidents: "Insidentlar", hunting: "Tahdid ovi", mitre: "MITRE ATT&CK", logs: "Faoliyat logi",
     vulns: "Zaifliklar", playbooks: "Javob ssenariylari", dashboards: "Maxsus panellar", syslog: "Syslog", configs: "Konfiguratsiya tarixi",
     knowledge: "AI bilimlar markazi", aiModels: "AI modellar boshqaruvi", pentest: "Pentest markazi", aiShield: "AI xavfsizlik qalqoni",
-    learning: "Uzluksiz o‘rganish", lab: "Xavfsizlik laboratoriyasi", agents: "AI agentlar boshqaruvi", scope: "Ruxsat doirasi", webscan: "Veb tekshiruv", integrations: "Integratsiyalar", systems: "Tizimlar", platform: "Platforma boshqaruvi",
+    learning: "Uzluksiz o‘rganish", lab: "Xavfsizlik laboratoriyasi", agents: "AI agentlar boshqaruvi", scope: "Ruxsat doirasi", webscan: "Veb tekshiruv", integrations: "Integratsiyalar", systems: "Tizimlar", platform: "Platforma boshqaruvi", collectors: "Kollektorlar",
   },
   navGroups: { monitoring: "Monitoring", practice: "Amaliy ishlar", operate: "Modullar", infrastructure: "Infratuzilma", security: "Xavfsizlik", ai: "AI", planned: "Rejalashtirilgan modullar", admin: "Platforma" },
   copilot: {
@@ -375,7 +375,7 @@ const ru: Copy = {
     siem: "События SIEM", incidents: "Инциденты", hunting: "Поиск угроз", mitre: "MITRE ATT&CK", logs: "Журнал действий",
     vulns: "Уязвимости", playbooks: "Сценарии реагирования", dashboards: "Свои панели", syslog: "Syslog", configs: "История конфигураций",
     knowledge: "Центр знаний AI", aiModels: "Управление моделями AI", pentest: "Центр пентеста", aiShield: "Защита AI",
-    learning: "Непрерывное обучение", lab: "Лаборатория безопасности", agents: "Управление агентами AI", scope: "Область разрешений", webscan: "Веб-проверки", integrations: "Интеграции", systems: "Системы", platform: "Администрирование платформы",
+    learning: "Непрерывное обучение", lab: "Лаборатория безопасности", agents: "Управление агентами AI", scope: "Область разрешений", webscan: "Веб-проверки", integrations: "Интеграции", systems: "Системы", platform: "Администрирование платформы", collectors: "Коллекторы",
   },
   navGroups: { monitoring: "Мониторинг", practice: "Практическая работа", operate: "Модули", infrastructure: "Инфраструктура", security: "Безопасность", ai: "AI", planned: "Запланированные модули", admin: "Платформа" },
   copilot: {

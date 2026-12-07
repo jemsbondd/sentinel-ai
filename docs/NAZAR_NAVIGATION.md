@@ -46,7 +46,7 @@ After sign-in the home page is the same in every experience mode:
 
 - **Now:** the existing mode dashboards (Easy summary, Professional metrics, Expert command centre) moved here
   unchanged, then links to Asset inventory, Network topology, Monitoring checks and Systems.
-- **Data:** `/assets`, `/monitoring`, `/topology`, `/collector`, `/systems`.
+- **Data:** `/assets`, `/monitoring`, `/collectors` (real collector agents), `/topology`, `/collector`, `/systems`.
 - **API needed:** asset fields branch, owner, state (healthy, warning, down, monitoring lost, maintenance),
   service dependencies; metric ingestion (CPU, RAM, disk, response time, packet loss, last backup) from a real source.
 - **Acceptance:** overview, inventory, topology and dependency views; asset card with branch, owner, last data time,

@@ -6,7 +6,7 @@ Supersedes nothing in MASTER_PLAN.md; refines its sprint sequence with the V3 pr
 Done on `feature/enterprise-ui-v2`: design system, 8 themes, shell, command palette, 3 modes, 3 dashboards, honest data states, notification centre, report export, tests, CI screenshots.
 Remaining (ordered):
 1. Server-side user preferences (`user_preferences` table, `GET/PUT /preferences`, validated enum, per account) — replaces cookie as source of truth.
-2. Real ICMP collector (agent, outbound-only, enrollment token + revocation) behind the existing collector policy; keep mock for CI.
+2. ~~Real ICMP collector (agent, outbound-only, enrollment token + revocation)~~ — done: `/collectors`, docs/COLLECTOR_AGENT.md. The mock collector stays for CI and the lab fixtures.
 3. Real SNMPv3 polling: CPU/RAM/storage/interface counters stored in a time-series table (partitioned `monitoring_metrics`), retention policy.
 4. Topology workspace with React Flow; verified (LLDP/CDP) vs manual vs inferred edges.
 5. Device detail page (tabs), alert management page (filter, bulk ack), table virtualisation.
