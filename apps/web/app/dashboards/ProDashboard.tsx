@@ -7,7 +7,9 @@ import { copy } from "../ui-copy";
 import { inventoryCopy } from "../inventory";
 import type { Dashboard } from "./data";
 import { Frame } from "./Frame";
-import { Kpi, Unavailable, Widget, formatTime } from "./Widget";
+import { dashboardCopy } from "../dashboard-copy";
+import { EventsWidget, FindingsWidget, ResourcesWidget, ServicesWidget } from "./SecurityWidgets";
+import { Kpi, Widget, formatTime } from "./Widget";
 
 export function ProDashboard({ locale, d }: { locale: Locale; d: Dashboard }) {
   const t = copy[locale];
@@ -147,10 +149,10 @@ export function ProDashboard({ locale, d }: { locale: Locale; d: Dashboard }) {
           </ul>
         </Widget>
 
-        <Unavailable locale={locale} title={p.resourcesTitle} why={p.resourcesWhy} needs={t.needs.snmp} span={6} kind="unavailable" />
-        <Unavailable locale={locale} title={p.trafficTitle} why={p.trafficWhy} needs={t.needs.traffic} span={4} kind="unavailable" />
-        <Unavailable locale={locale} title={p.servicesTitle} why={p.servicesWhy} needs={t.needs.services} span={4} />
-        <Unavailable locale={locale} title={p.aiTitle} why={p.aiWhy} needs={t.needs.ai} span={4} />
+        <ResourcesWidget locale={locale} d={d} span={6} />
+        <EventsWidget locale={locale} d={d} span={4} />
+        <ServicesWidget locale={locale} d={d} span={4} />
+        <FindingsWidget locale={locale} d={d} span={4} title={dashboardCopy[locale].aiDiag} withAi />
       </div>
     </Frame>
   );

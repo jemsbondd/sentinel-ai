@@ -6,7 +6,8 @@ import { Donut, Gauge } from "../viz/Charts";
 import { copy } from "../ui-copy";
 import type { Dashboard } from "./data";
 import { Frame } from "./Frame";
-import { Kpi, Unavailable, Widget, formatTime } from "./Widget";
+import { InternetWidget, PostureWidget, WebsiteWidget } from "./SecurityWidgets";
+import { Kpi, Widget, formatTime } from "./Widget";
 
 export function EasyDashboard({ locale, d }: { locale: Locale; d: Dashboard }) {
   const t = copy[locale];
@@ -75,9 +76,9 @@ export function EasyDashboard({ locale, d }: { locale: Locale; d: Dashboard }) {
           <p className="muted small">{e.ruleBased}</p>
         </Widget>
 
-        <Unavailable locale={locale} title={e.securityTitle} why={e.securityWhy} needs={t.needs.security} span={4} />
-        <Unavailable locale={locale} title={e.websiteTitle} why={e.websiteWhy} needs={t.needs.web} span={4} />
-        <Unavailable locale={locale} title={e.internetTitle} why={e.internetWhy} needs={t.needs.internet} span={4} />
+        <PostureWidget locale={locale} d={d} span={4} />
+        <WebsiteWidget locale={locale} d={d} span={4} />
+        <InternetWidget locale={locale} d={d} span={4} />
 
         <Widget locale={locale} title={e.startTitle} kind="live" span={6}>
           <ol className="steps" role="list">

@@ -17,7 +17,7 @@ export default async function Status({ params }: { params: Promise<{ locale: str
   if (!isLocale(locale)) notFound();
   if (!(await currentSession())?.username) redirect(`/${locale}/sign-in`);
   const mode = parseMode((await cookies()).get(modeCookie)?.value);
-  const data = await loadDashboard({ history: mode === "professional", topology: mode === "expert" });
+  const data = await loadDashboard({ history: mode === "professional", topology: mode === "expert", mode });
   return (
     <AppShell locale={locale as Locale}>
       {mode === "easy" ? <EasyDashboard locale={locale} d={data} />

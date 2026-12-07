@@ -42,7 +42,7 @@ Last updated with the Stage 1 QA audit (`qa/full-platform-audit`); defect detail
 | AI | Knowledge versioning, Continuous Learning Center | Planned | `ARCHITECTURE_V4.md` §3 |
 | AI | AI Security Shield | Planned | `ARCHITECTURE_V4.md` §2 |
 | Lab | Security Lab | Planned | `ARCHITECTURE_V4.md` §4 |
-| Metrics | CPU/RAM/storage, interface traffic, services, VPN, firewall | Planned | Shown as "Not collected" |
+| Metrics | Device problems from syslog (links, VPN, HA, routing, licences, CPU, memory, disk, power, fans, temperature), security posture, EPS, MTTD, risk matrix | Tested | `DASHBOARDS.md`; numeric CPU/RAM/traffic series need SNMPv3 (Release 1, item 3) |
 | Security | Incidents: lifecycle with transition rules, notes, assignee, MITRE tags, from-alert creation, timeline, KPIs (MTTR) | Tested | `SECURITY_OPERATIONS.md`, `secops-smoke.mjs`, `secops-browser.mjs` |
 | Security | Response playbooks: 6 built-in NIST SP 800-61 checklists, attached to incidents, audited step ticks | Tested | Human checklists only; Nazar executes nothing |
 | Security | Vulnerability register: CVSS-derived severity, CVE/CWE validation, fingerprint dedup, SLA due dates, risk acceptance with expiry | Tested | Manual entry; scanners will write the same schema later |

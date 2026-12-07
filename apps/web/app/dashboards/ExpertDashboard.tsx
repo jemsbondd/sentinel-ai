@@ -8,6 +8,8 @@ import { inventoryCopy } from "../inventory";
 import type { Dashboard } from "./data";
 import { Frame } from "./Frame";
 import { MiniTopology } from "./MiniTopology";
+import { dashboardCopy } from "../dashboard-copy";
+import { EventsWidget, FindingsWidget, MitreWidget, RiskWidget, SecurityKpis, StreamWidget } from "./SecurityWidgets";
 import { Kpi, Unavailable, Widget, formatTime } from "./Widget";
 
 export function ExpertDashboard({ locale, d }: { locale: Locale; d: Dashboard }) {
@@ -32,7 +34,7 @@ export function ExpertDashboard({ locale, d }: { locale: Locale; d: Dashboard })
   return (
     <Frame locale={locale} mode="expert" title={x.title} intro={x.intro} synthetic={d.synthetic} help={x.help}>
       <dl className="kpis dense expert-kpis">
-        <Kpi label={x.posture} value={na} hint={t.states.kind.planned} tone="muted" kind="planned" />
+        <SecurityKpis locale={locale} d={d} />
         <Kpi label={x.assets} value={a?.total ?? "—"} kind={kind} hint={d.partial ? t.pro.firstHundred : undefined} />
         <Kpi label={t.dash.up} value={a?.up ?? "—"} tone="healthy" kind={kind} />
         <Kpi label={t.dash.down} value={a?.down ?? "—"} tone={a && a.down > 0 ? "critical" : "neutral"} kind={kind} />
@@ -42,7 +44,6 @@ export function ExpertDashboard({ locale, d }: { locale: Locale; d: Dashboard })
         <Kpi label={x.mtta} value={formatDuration(al?.meanTimeToAcknowledgeMs ?? null, units)} kind={kind} />
         <Kpi label={x.mttr} value={formatDuration(al?.meanTimeToRecoverMs ?? null, units)} kind={kind} />
         <Kpi label={x.collector} value={collector ? (collector.enabled ? t.pro.collectorOn : t.pro.collectorOff) : "—"} hint={t.pro.collectorMode} tone="muted" kind="synthetic" />
-        <Kpi label={x.eps} value={na} hint={t.states.kind.planned} tone="muted" kind="planned" />
         {d.incidents && isOk(d.incidents)
           ? <Kpi label={x.incidents} value={<Link href={`/${locale}/incidents?severity=critical&active=1`}>{d.incidents.data.stats.critical}</Link>}
               hint={x.activeHint} tone={d.incidents.data.stats.critical ? "critical" : "healthy"} />
@@ -52,7 +53,6 @@ export function ExpertDashboard({ locale, d }: { locale: Locale; d: Dashboard })
               hint={d.vulns.data.stats.overdue ? `${d.vulns.data.stats.overdue} ${x.overdueHint}` : x.activeHint}
               tone={d.vulns.data.stats.critical || d.vulns.data.stats.overdue ? "critical" : d.vulns.data.stats.active ? "high" : "healthy"} />
           : <Kpi label={x.vulns} value={na} tone="muted" />}
-        <Kpi label={x.mttd} value={na} hint={t.states.kind.planned} tone="muted" kind="planned" />
       </dl>
 
       <div className="grid dense">
@@ -108,15 +108,15 @@ export function ExpertDashboard({ locale, d }: { locale: Locale; d: Dashboard })
             <li><span>{x.collectorMode}</span><b>{collector?.mode ?? "—"}</b></li>
             <li><span>{x.collectorTargets}</span><b>{collector?.targets.length ?? 0}</b></li>
             <li><span>{x.schedule}</span><b>{d.freshness ? t.pro.freshness[d.freshness] : "—"}</b></li>
-            <li><span>{x.logIngestion}</span><b>{na}</b></li>
+            <li><span>{x.logIngestion}</span><b>{d.security && isOk(d.security) ? `${d.security.data.events.per_second.toFixed(2)} ${dashboardCopy[locale].epsUnit}` : na}</b></li>
             <li><span>{x.syslog}</span><b>{d.syslog && isOk(d.syslog)
               ? <Link href={`/${locale}/syslog`}>{`${d.syslog.data.receiver.online ? x.syslogOnline : x.syslogOffline} · ${d.syslog.data.sources.filter((s) => s.enabled).length}`}</Link>
               : na}</b></li>
           </ul>
         </Widget>
 
-        <Unavailable locale={locale} title={x.mitre} why={x.mitreWhy} needs={t.needs.siem} span={4} />
-        <Unavailable locale={locale} title={x.risk} why={x.riskWhy} needs={t.needs.risk} span={4} />
+        <MitreWidget locale={locale} d={d} span={4} />
+        <RiskWidget locale={locale} d={d} span={4} />
         {d.auth ? <Widget locale={locale} title={x.auth} kind="live" source={x.authSource} at={d.auth.at} span={4}
           state={isOk(d.auth) ? (d.auth.data.events.length ? "ok" : "empty") : d.auth.state}
           actions={<Link className="btn small" href={`/${locale}/logs`}>{x.openLog}</Link>}>
@@ -127,9 +127,9 @@ export function ExpertDashboard({ locale, d }: { locale: Locale; d: Dashboard })
             </li>)}
           </ul>
         </Widget> : <Unavailable locale={locale} title={x.auth} why={x.authWhy} needs={t.needs.auth} span={4} />}
-        <Unavailable locale={locale} title={x.stream} why={x.streamWhy} needs={t.needs.siem} span={4} />
-        <Unavailable locale={locale} title={x.throughput} why={x.throughputWhy} needs={t.needs.traffic} span={4} kind="unavailable" />
-        <Unavailable locale={locale} title={x.findings} why={x.findingsWhy} needs={t.needs.ai} span={4} />
+        <StreamWidget locale={locale} d={d} span={4} />
+        <EventsWidget locale={locale} d={d} span={4} title={dashboardCopy[locale].throughput} />
+        <FindingsWidget locale={locale} d={d} span={4} />
       </div>
     </Frame>
   );
