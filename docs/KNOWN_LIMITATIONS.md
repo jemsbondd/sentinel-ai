@@ -2,8 +2,9 @@
 
 These are true for the current code. Each item is either planned or needs an owner decision.
 
-- **No real devices.** Discovery, topology, monitoring and the collector run on fixtures in the RFC 5737
-  range. No packet leaves the host. Adding an asset stores a name and an IP; it does not connect to it.
+- **Real devices: reachability only.** A collector agent (docs/COLLECTOR_AGENT.md) pings assigned devices inside
+  an approved scope. Discovery, topology, SNMPv3 metrics and the synthetic monitor still run on fixtures in the
+  RFC 5737 range. Adding an asset stores a name and an IP; it does not connect to it.
 - **Vendor integrations are syslog-only.** Attack and device-health events from FortiGate, Palo Alto, Cisco,
   Sophos, Suricata/Snort, CEF senders, MikroTik, Huawei, Juniper and generic devices are recognised from syslog
   (docs/SIEM_AND_AI_AGENT.md). Nazar does not log in to devices: there are no API/SSH connectors, no config

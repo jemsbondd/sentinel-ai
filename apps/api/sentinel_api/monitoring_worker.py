@@ -36,6 +36,31 @@ def resolve_alert(connection, org_id, asset_id, kind="recovered", actor_id=None)
     return bool(row)
 
 
+def observe(connection, org_id, asset_id, name, address, reachable, observed_at):
+    """Open or resolve the asset's availability alert after one sample. Returns the activity event to
+    write once the transaction commits (action, level, message, asset_id), or None."""
+    if reachable:
+        if resolve_alert(connection, org_id, asset_id):
+            return (
+                "alert.recovered",
+                "info",
+                f"{name} ({address}) is reachable again",
+                asset_id,
+            )
+        return None
+    alert = connection.execute(
+        """INSERT INTO monitoring_alerts (org_id, id, asset_id, device_name, opened_at)
+           VALUES (%s, %s, %s, %s, %s)
+           ON CONFLICT (org_id, asset_id) WHERE resolved_at IS NULL
+           DO NOTHING RETURNING id""",
+        (org_id, uuid4(), asset_id, name, observed_at),
+    ).fetchone()
+    if not alert:
+        return None
+    record_event(connection, org_id, alert[0], "opened", observed_at)
+    return ("alert.opened", "error", f"{name} ({address}) is unreachable", asset_id)
+
+
 def process_due_organization() -> bool:
     with connect_postgres() as connection:
         schedule = connection.execute(
@@ -88,37 +113,21 @@ def process_due_organization() -> bool:
                     result.error if result else None,
                 ),
             ).fetchone()[0]
+            event = observe(
+                connection,
+                org_id,
+                asset_id,
+                name,
+                address,
+                observation.reachable,
+                observed,
+            )
+            if event:
+                events.append(event)
             if observation.reachable:
                 up += 1
-                if resolve_alert(connection, org_id, asset_id):
-                    events.append(
-                        (
-                            "alert.recovered",
-                            "info",
-                            f"{name} ({address}) is reachable again",
-                            asset_id,
-                        )
-                    )
-                continue
-            down += 1
-
-            alert = connection.execute(
-                """INSERT INTO monitoring_alerts (org_id, id, asset_id, device_name, opened_at)
-                   VALUES (%s, %s, %s, %s, %s)
-                   ON CONFLICT (org_id, asset_id) WHERE resolved_at IS NULL
-                   DO NOTHING RETURNING id""",
-                (org_id, uuid4(), asset_id, name, observed),
-            ).fetchone()
-            if alert:
-                record_event(connection, org_id, alert[0], "opened", observed)
-                events.append(
-                    (
-                        "alert.opened",
-                        "error",
-                        f"{name} ({address}) is unreachable",
-                        asset_id,
-                    )
-                )
+            else:
+                down += 1
 
         connection.execute(
             """UPDATE monitoring_schedules
